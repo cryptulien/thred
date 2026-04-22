@@ -1,17 +1,30 @@
-//
-//  ThredApp.swift
-//  Thred
-//
-//  Created by Julien Lelandais on 22/04/2026.
-//
-
 import SwiftUI
+import SwiftData
+import ThredDesign
 
 @main
 struct ThredApp: App {
+
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding: Bool = false
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Group {
+                if hasCompletedOnboarding {
+                    RootView()
+                } else {
+                    OnboardingView {
+                        hasCompletedOnboarding = true
+                    }
+                }
+            }
+            .tint(.thredIndigo)
+            .background(Color.thredBackground.ignoresSafeArea())
         }
+        .modelContainer(for: [
+            CheckInEntity.self,
+            NetworkSnapshotEntity.self,
+            ShareEventEntity.self,
+        ])
     }
 }
