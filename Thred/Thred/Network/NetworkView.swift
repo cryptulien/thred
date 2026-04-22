@@ -7,16 +7,13 @@ import ThredEngine
 struct NetworkView: View {
     @Query(sort: \CheckInEntity.timestamp) private var all: [CheckInEntity]
 
-    /// Items that participate in the network view. Same five as the trend charts.
     private let participating: [SymptomCode] = [.mood, .sleep, .anxiety, .rumination, .energy]
-
-    /// Minimum observations before we attempt the full sequential mlVAR.
-    /// Under this threshold we fall back to raw pairwise correlations with heavy shrinkage.
     private let fullEstimationThreshold = 10
 
     @State private var interpretation: String? = nil
     @State private var isInterpreting: Bool = false
     @State private var interpretationError: String? = nil
+    @State private var selectedNodeIndex: Int? = nil
 
     var body: some View {
         NavigationStack {
@@ -38,6 +35,14 @@ struct NetworkView: View {
             }
             .background(Color.thredBackground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: selectedNodeBinding) { node in
+                NodeDetailSheet(
+                    node: node,
+                    checkIns: all.map { $0.toValue() },
+                    adjacency: cachedAdjacency,
+                    nodes: cachedModel.nodes
+                )
+            }
         }
     }
 
@@ -63,13 +68,47 @@ struct NetworkView: View {
     // MARK: — Canvas
 
     private var canvas: some View {
-        let model = buildNetworkModel()
-        return NetworkCanvasView(model: model)
-            .aspectRatio(1, contentMode: .fit)
-            .padding(Tokens.Spacing.md)
-            .background(Color.thredSurface)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+        NetworkCanvasView(model: cachedModel) { idx in
+            selectedNodeIndex = idx
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .padding(Tokens.Spacing.md)
+        .background(
+            ZStack {
+                Color.thredSurface
+                // Very subtle radial shine so the background reads as a surface, not a flat fill.
+                RadialGradient(
+                    colors: [
+                        Color.thredIndigo.opacity(0.08),
+                        Color.clear,
+                    ],
+                    center: .center,
+                    startRadius: 20,
+                    endRadius: 260
+                )
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
     }
+
+    // MARK: — Sheet binding
+
+    private var selectedNodeBinding: Binding<NodeSelection?> {
+        Binding(
+            get: {
+                guard let idx = selectedNodeIndex, idx < cachedModel.nodes.count else { return nil }
+                return NodeSelection(index: idx, node: cachedModel.nodes[idx])
+            },
+            set: { newValue in
+                if newValue == nil { selectedNodeIndex = nil }
+            }
+        )
+    }
+
+    // MARK: — Caches
+
+    private var cachedModel: NetworkViewModel { buildNetworkModel() }
+    private var cachedAdjacency: [[Double]] { buildAdjacency() }
 
     // MARK: — Claude interpretation
 
@@ -155,10 +194,13 @@ struct NetworkView: View {
         if matrix.count >= fullEstimationThreshold {
             return MLVar.estimate(matrix).contemporaneous
         }
-        return Array(
-            repeating: Array(repeating: 0.0, count: participating.count),
-            count: participating.count
-        )
+        let p = participating.count
+        if matrix.count < 2 {
+            return Array(repeating: Array(repeating: 0.0, count: p), count: p)
+        }
+        let corr = pearsonMatrix(matrix)
+        let shrink = Double(matrix.count) / Double(fullEstimationThreshold)
+        return corr.map { row in row.map { $0 * shrink } }
     }
 
     // MARK: — Explainer
@@ -175,9 +217,9 @@ struct NetworkView: View {
 
     private var explainerCopy: String {
         if all.count < fullEstimationThreshold {
-            return "Nodes are the symptoms you've already rated. Edges grow in as correlations emerge across check-ins. The graph sharpens after about ten check-ins, when we estimate the full vector-autoregressive network."
+            return "Tap a node to see its details. Edge thickness grows as correlations emerge across check-ins. The graph sharpens after about ten check-ins, when we estimate the full vector-autoregressive network."
         } else {
-            return "Each node is a symptom you've rated. Edge thickness is the partial correlation between two nodes, controlling for the others — a small coral node is the network's most central symptom. This network was estimated with mlVAR on this device."
+            return "Tap a node to see its trend and which symptoms it's most connected to. Node size is the network centrality — larger means more connected. The coral node is the most central symptom. Edge thickness is the partial correlation between two nodes, controlling for the others. Estimated with mlVAR on this device."
         }
     }
 
@@ -197,10 +239,6 @@ struct NetworkView: View {
             adjacency = result.contemporaneous
             centrality = Centrality.strength(result.contemporaneous)
         } else if matrix.count >= 2 {
-            // Fallback for the cold-start period: pairwise Pearson correlations with
-            // aggressive shrinkage (multiply by n / fullEstimationThreshold) so edges
-            // only harden when there's enough signal. Produces a sensible living graph
-            // from the very first check-in pair.
             let corr = pearsonMatrix(matrix)
             let shrink = Double(matrix.count) / Double(fullEstimationThreshold)
             adjacency = corr.map { row in row.map { $0 * shrink } }
@@ -210,16 +248,16 @@ struct NetworkView: View {
             centrality = Array(repeating: 0.0, count: p)
         }
 
-        // Assign a circular layout — it's deterministic, looks intentional, and the
-        // design-system.md §4 prohibits post-settle jiggle. Force-directed layout can
-        // come in Phase 3C when we have the time budget to tune damping.
+        // Stretch min-max so centrality differences are always visible.
+        let normalisedCentrality = normaliseStretched(centrality)
+
         let nodes: [NetworkViewModel.Node] = participating.enumerated().map { (i, code) in
             let angle = 2 * .pi * Double(i) / Double(p) - .pi / 2
             let item = ItemCatalog.item(for: code)
             return .init(
                 code: code,
                 label: item?.label ?? code.rawValue,
-                normalisedCentrality: normaliseCentrality(centrality, i: i),
+                normalisedCentrality: normalisedCentrality[i],
                 angle: angle
             )
         }
@@ -233,7 +271,6 @@ struct NetworkView: View {
             }
         }
 
-        // Hub = index of max centrality, or nil if all near zero.
         let maxC = centrality.max() ?? 0
         let hubIndex: Int? = maxC > 0.01 ? centrality.firstIndex(of: maxC) : nil
 
@@ -245,12 +282,14 @@ struct NetworkView: View {
         )
     }
 
-    private func normaliseCentrality(_ c: [Double], i: Int) -> Double {
-        let maxC = c.max() ?? 0
-        return maxC == 0 ? 0 : c[i] / maxC
+    private func normaliseStretched(_ values: [Double]) -> [Double] {
+        guard let minV = values.min(), let maxV = values.max() else { return values }
+        let span = maxV - minV
+        if span < 0.01 { return values.map { _ in 0.5 } }
+        // Gentle gamma to emphasise spread without exaggerating small variance.
+        return values.map { pow(($0 - minV) / span, 0.7) }
     }
 
-    /// Pearson correlation matrix for p columns of `matrix`. Sample size < 2 returns zeros.
     private func pearsonMatrix(_ matrix: [[Double]]) -> [[Double]] {
         let n = matrix.count
         let p = matrix.first?.count ?? 0
@@ -289,7 +328,13 @@ struct NetworkView: View {
 // MARK: — View model
 
 struct NetworkViewModel {
-    struct Node { let code: SymptomCode; let label: String; let normalisedCentrality: Double; let angle: Double }
+    struct Node: Equatable, Identifiable {
+        var id: SymptomCode { code }
+        let code: SymptomCode
+        let label: String
+        let normalisedCentrality: Double
+        let angle: Double
+    }
     struct Edge { let from: Int; let to: Int; let weight: Double }
     let nodes: [Node]
     let edges: [Edge]
@@ -297,75 +342,211 @@ struct NetworkViewModel {
     let isPreliminary: Bool
 }
 
-// MARK: — Canvas drawing
+struct NodeSelection: Identifiable, Equatable {
+    let index: Int
+    let node: NetworkViewModel.Node
+    var id: Int { index }
+}
+
+// MARK: — Canvas (3D-styled nodes + tap overlay)
 
 struct NetworkCanvasView: View {
     let model: NetworkViewModel
+    let onTapNode: (Int) -> Void
+
+    @State private var revealProgress: Double = 0
 
     var body: some View {
-        Canvas { context, size in
-            let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) * 0.38
-            let positions: [CGPoint] = model.nodes.map { node in
-                CGPoint(
-                    x: centre.x + radius * CGFloat(cos(node.angle)),
-                    y: centre.y + radius * CGFloat(sin(node.angle))
-                )
-            }
+        GeometryReader { proxy in
+            let size = proxy.size
+            let layout = Self.layout(for: model.nodes, in: size)
 
-            // Edges first, so nodes sit on top.
-            for edge in model.edges {
-                let a = positions[edge.from]
-                let b = positions[edge.to]
-                var path = Path()
-                path.move(to: a)
-                path.addLine(to: b)
-                let thickness = CGFloat(Tokens.Network.edgeMinWidth
-                    + (Tokens.Network.edgeMaxWidth - Tokens.Network.edgeMinWidth) * abs(edge.weight))
-                let opacity = Tokens.Network.edgeOpacityMin
-                    + (Tokens.Network.edgeOpacityMax - Tokens.Network.edgeOpacityMin) * abs(edge.weight)
-                context.stroke(
-                    path,
-                    with: .color(Color.thredInk.opacity(opacity)),
-                    style: StrokeStyle(lineWidth: thickness)
-                )
-            }
-
-            // Nodes
-            for (i, node) in model.nodes.enumerated() {
-                let nodeRadius = Tokens.Network.nodeRadiusMin
-                    + (Tokens.Network.nodeRadiusMax - Tokens.Network.nodeRadiusMin) * CGFloat(node.normalisedCentrality)
-                let rect = CGRect(
-                    x: positions[i].x - nodeRadius,
-                    y: positions[i].y - nodeRadius,
-                    width: nodeRadius * 2,
-                    height: nodeRadius * 2
-                )
-                let circle = Path(ellipseIn: rect)
-                if i == model.hubIndex {
-                    context.fill(circle, with: .color(Color.thredCoral))
-                } else {
-                    context.fill(circle, with: .color(Color.thredBackground))
-                    context.stroke(circle, with: .color(Color.thredInk), lineWidth: Tokens.Network.nodeStrokeWidth)
+            ZStack {
+                // Edges + nodes drawn into a single Canvas for performance.
+                Canvas { context, _ in
+                    Self.drawEdges(context: context, layout: layout, model: model, progress: revealProgress)
+                    Self.drawNodes(context: context, layout: layout, model: model, progress: revealProgress)
                 }
+                .drawingGroup() // rasterise for smoother gradients
 
-                let text = Text(node.label)
-                    .font(.system(size: 11, weight: .medium, design: .default))
-                    .foregroundStyle(i == model.hubIndex ? Color.white : Color.thredInk)
-                context.draw(text, at: CGPoint(x: positions[i].x, y: positions[i].y + nodeRadius + 10))
+                // Invisible tap targets sized + positioned to each node.
+                ForEach(Array(model.nodes.enumerated()), id: \.offset) { (i, node) in
+                    let position = layout.positions[i]
+                    let radius = Self.nodeRadius(for: node.normalisedCentrality, maxRadius: layout.maxNodeRadius)
+                    Circle()
+                        .fill(Color.clear)
+                        .contentShape(Circle())
+                        .frame(width: radius * 2.2, height: radius * 2.2)
+                        .position(position)
+                        .accessibilityLabel("\(node.label) node, tap for details")
+                        .accessibilityAddTraits(.isButton)
+                        .onTapGesture {
+                            onTapNode(i)
+                        }
+                }
+            }
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.6)) {
+                    revealProgress = 1.0
+                }
             }
         }
-        .drawingGroup()
-        .accessibilityElement()
-        .accessibilityLabel(accessibilityLabel)
     }
 
-    private var accessibilityLabel: String {
-        if model.isPreliminary {
-            return "Preliminary network based on \(model.nodes.count) symptom nodes. \(model.edges.count) edges visible."
+    // MARK: — Layout
+
+    struct Layout {
+        let positions: [CGPoint]
+        let maxNodeRadius: CGFloat
+        let center: CGPoint
+    }
+
+    static func layout(for nodes: [NetworkViewModel.Node], in size: CGSize) -> Layout {
+        let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        // Leave enough margin for labels below the largest node.
+        let maxNodeRadius: CGFloat = 44
+        let circleRadius = min(size.width, size.height) / 2 - maxNodeRadius - 30
+        let positions: [CGPoint] = nodes.map { node in
+            CGPoint(
+                x: centre.x + circleRadius * CGFloat(cos(node.angle)),
+                y: centre.y + circleRadius * CGFloat(sin(node.angle))
+            )
         }
-        let hubName = model.hubIndex.flatMap { model.nodes[$0].label } ?? "undetermined"
-        return "Estimated network with hub at \(hubName). \(model.edges.count) edges visible across \(model.nodes.count) nodes."
+        return Layout(positions: positions, maxNodeRadius: maxNodeRadius, center: centre)
+    }
+
+    static func nodeRadius(for centrality: Double, maxRadius: CGFloat) -> CGFloat {
+        let minRadius: CGFloat = 22
+        return minRadius + (maxRadius - minRadius) * CGFloat(max(0, min(1, centrality)))
+    }
+
+    // MARK: — Drawing
+
+    static func drawEdges(context: GraphicsContext, layout: Layout, model: NetworkViewModel, progress: Double) {
+        for edge in model.edges {
+            let a = layout.positions[edge.from]
+            let b = layout.positions[edge.to]
+            let abs = Swift.abs(edge.weight)
+            let thickness = CGFloat(Tokens.Network.edgeMinWidth
+                + (Tokens.Network.edgeMaxWidth - Tokens.Network.edgeMinWidth) * abs) * CGFloat(progress)
+            let opacity = (Tokens.Network.edgeOpacityMin
+                + (Tokens.Network.edgeOpacityMax - Tokens.Network.edgeOpacityMin) * abs) * progress
+
+            var path = Path()
+            path.move(to: a)
+            path.addLine(to: b)
+
+            let edgeColor = edge.weight >= 0
+                ? Color.thredInk
+                : Color.thredCoral
+            context.stroke(
+                path,
+                with: .color(edgeColor.opacity(opacity)),
+                style: StrokeStyle(lineWidth: thickness, lineCap: .round)
+            )
+        }
+    }
+
+    static func drawNodes(context: GraphicsContext, layout: Layout, model: NetworkViewModel, progress: Double) {
+        for (i, node) in model.nodes.enumerated() {
+            let position = layout.positions[i]
+            let r = nodeRadius(for: node.normalisedCentrality, maxRadius: layout.maxNodeRadius)
+            let isHub = (i == model.hubIndex)
+
+            // 1) Soft drop shadow below the sphere.
+            let shadowRect = CGRect(
+                x: position.x - r * 0.8,
+                y: position.y + r * 0.6,
+                width: r * 1.6,
+                height: r * 0.35
+            )
+            let shadowPath = Path(ellipseIn: shadowRect)
+            context.fill(
+                shadowPath,
+                with: .color(Color.black.opacity(0.15 * progress))
+            )
+
+            // 2) Outer glow so the sphere reads as lit, not flat.
+            let glowRect = CGRect(x: position.x - r * 1.4, y: position.y - r * 1.4, width: r * 2.8, height: r * 2.8)
+            context.fill(
+                Path(ellipseIn: glowRect),
+                with: .radialGradient(
+                    Gradient(colors: [
+                        (isHub ? Color.thredCoral : Color.thredIndigo).opacity(0.18 * progress),
+                        .clear,
+                    ]),
+                    center: position,
+                    startRadius: r,
+                    endRadius: r * 1.4
+                )
+            )
+
+            // 3) The sphere itself — radial gradient with highlight top-left.
+            let sphereRect = CGRect(x: position.x - r, y: position.y - r, width: r * 2, height: r * 2)
+            let spherePath = Path(ellipseIn: sphereRect)
+            let gradient = Gradient(stops: sphereGradientStops(isHub: isHub))
+            context.fill(
+                spherePath,
+                with: .radialGradient(
+                    gradient,
+                    center: CGPoint(x: position.x - r * 0.35, y: position.y - r * 0.45),
+                    startRadius: 0,
+                    endRadius: r * 1.3
+                )
+            )
+
+            // 4) Thin rim to anchor the edge of the sphere visually.
+            context.stroke(
+                spherePath,
+                with: .color((isHub ? Color.thredCoral : Color.thredInk).opacity(0.35 * progress)),
+                lineWidth: 1
+            )
+
+            // 5) Top highlight crescent for the glossy 3D read.
+            let highlightRect = CGRect(
+                x: position.x - r * 0.5,
+                y: position.y - r * 0.75,
+                width: r * 0.9,
+                height: r * 0.3
+            )
+            context.fill(
+                Path(ellipseIn: highlightRect),
+                with: .color(Color.white.opacity(0.25 * progress))
+            )
+
+            // 6) Label, always BELOW the sphere with a small gap.
+            let label = Text(node.label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(Color.thredPrimaryText)
+            context.draw(label, at: CGPoint(x: position.x, y: position.y + r + 14))
+        }
+    }
+
+    /// Gradient stops for a soft convex sphere.
+    /// The hub uses coral with a warm highlight; peripherals use indigo.
+    static func sphereGradientStops(isHub: Bool) -> [Gradient.Stop] {
+        if isHub {
+            return [
+                .init(color: Color(red: 1.00, green: 0.75, blue: 0.65), location: 0.00),
+                .init(color: Color(red: 0.92, green: 0.48, blue: 0.28), location: 0.55),
+                .init(color: Color(red: 0.72, green: 0.30, blue: 0.15), location: 1.00),
+            ]
+        } else {
+            return [
+                .init(color: Color(red: 0.56, green: 0.58, blue: 0.92), location: 0.00),
+                .init(color: Color(red: 0.27, green: 0.29, blue: 0.75), location: 0.55),
+                .init(color: Color(red: 0.14, green: 0.16, blue: 0.48), location: 1.00),
+            ]
+        }
+    }
+}
+
+// MARK: — Legacy helpers kept for the PDF renderer elsewhere
+
+extension NetworkCanvasView {
+    /// Legacy initialiser used by previews; the real view takes an onTap callback.
+    init(model: NetworkViewModel) {
+        self.init(model: model, onTapNode: { _ in })
     }
 }
 
