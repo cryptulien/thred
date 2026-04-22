@@ -3,6 +3,7 @@ import SwiftData
 import ThredDesign
 import ThredPersistence
 import ThredFixtures
+import ThredCrypto
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
@@ -19,6 +20,10 @@ struct SettingsView: View {
                     row(label: "Version", value: "0.1.0 — hackathon build")
                     row(label: "Data on device", value: "\(checkIns.count) check-ins")
                     row(label: "Network calls", value: "Claude API only, after sanitisation")
+                }
+
+                Section("Claude API") {
+                    APIKeyRow()
                 }
 
                 Section("Your data") {

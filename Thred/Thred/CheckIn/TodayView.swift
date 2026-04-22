@@ -2,23 +2,22 @@ import SwiftUI
 import SwiftData
 import ThredDesign
 import ThredPersistence
+import ThredSanitiser
 
 struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \CheckInEntity.timestamp, order: .reverse) private var allCheckIns: [CheckInEntity]
 
-    /// The seven items presented in a daily check-in for MVP. Claude's adaptive
-    /// selector (Phase 3B) will rotate the optional items; `mood` and `sleep` stay.
-    /// Each item comes from `ItemCatalog` with its full clinical prompt + anchors.
-    private let askedCodes: [SymptomCode] = [
-        .mood,
-        .sleep,
-        .anxiety,
-        .rumination,
-        .energy,
-        .concentration,
-        .phq9q9,  // self-worth
+    @State private var showingCrisisResources: Bool = false
+    private let safetyPreFilter = SafetyPreFilter()
+
+    /// The seven items asked at this check-in. Seeded with the deterministic
+    /// default rotation; if a Claude API key is present, `loadAdaptiveItems`
+    /// overwrites this with the model's selection.
+    @State private var askedCodes: [SymptomCode] = [
+        .mood, .sleep, .anxiety, .rumination, .energy, .concentration, .phq9q9
     ]
+    @State private var isLoadingItems: Bool = false
 
     @State private var scores: [SymptomCode: Double] = [:]
     @State private var selectedLifeEvent: LifeEventTag? = nil
@@ -68,6 +67,41 @@ struct TodayView: View {
             }
             .background(Color.thredBackground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showingCrisisResources) {
+                NavigationStack {
+                    CrisisResourceView()
+                }
+            }
+            .task { await loadAdaptiveItems() }
+        }
+    }
+
+    private func runSafetyClassifier(journalText: String) async {
+        guard let client = ClaudeServiceProvider.shared.client() else { return }
+        // The SanitisedClaudeClient strips PII before sending, so the classifier
+        // only sees placeholders. Results are logged locally — we do not surface
+        // the severity back to the UI for v1 beyond the crisis-resource gate.
+        do {
+            let result = try await SafetyClassification.classify(journalText, client: client)
+            // For MVP we only need to confirm we got a parseable response;
+            // deeper treatment (banner, auto-share-with-clinician flow) lands
+            // in a future phase per PRD §5.2 / ADR 0005.
+            _ = result
+        } catch {
+            // Swallow — the crisis sheet is already shown, which is the safe path.
+        }
+    }
+
+    private func loadAdaptiveItems() async {
+        guard !alreadyCheckedInToday else { return }
+        guard let client = ClaudeServiceProvider.shared.client() else { return }
+        isLoadingItems = true
+        let recent = Array(allCheckIns.prefix(9)).map { $0.toValue() } // ~3 days × 3 recent
+        let picked = await AdaptiveItemSelection.select(from: recent, client: client)
+        await MainActor.run {
+            self.askedCodes = picked
+            self.scores = [:]
+            self.isLoadingItems = false
         }
     }
 
@@ -220,21 +254,28 @@ struct TodayView: View {
             }
         }
 
+        let trimmedJournal = journal.trimmingCharacters(in: .whitespacesAndNewlines)
         let check = CheckIn(
             timestamp: Date(),
             scores: completeScores,
             lifeEvent: selectedLifeEvent,
-            journal: journal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : journal
+            journal: trimmedJournal.isEmpty ? nil : trimmedJournal
         )
         let entity = CheckInEntity(from: check)
         context.insert(entity)
         do {
             try context.save()
             saveStatus = .saved(Date())
-            // Reset neutral defaults for the next entry.
             scores = [:]
             selectedLifeEvent = nil
             journal = ""
+            if !trimmedJournal.isEmpty, safetyPreFilter.trips(trimmedJournal) {
+                // Always show the crisis resources when the on-device pre-filter trips.
+                // We do NOT wait for the Claude classifier — that runs afterwards and
+                // its severity only shapes the follow-up banner, not this first gate.
+                showingCrisisResources = true
+                Task { await runSafetyClassifier(journalText: trimmedJournal) }
+            }
         } catch {
             saveStatus = .error("Save failed: \(error.localizedDescription)")
         }

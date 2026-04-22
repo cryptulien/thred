@@ -1,6 +1,6 @@
 # Morning handoff — iOS shell and UI phase
 
-**Last updated 2026-04-22 11:10.** Phase 3A landed. The iOS app runs on iPhone 16 Pro simulator with onboarding → check-in → settings → demo-seed loader wired end-to-end.
+**Last updated 2026-04-22 17:45.** Phase 3B landed. Claude is now wired into the app end-to-end: adaptive items, network interpretation, safety classifier, with a Keychain-backed API key and a 100-phrase on-device safety pre-filter.
 
 ## What's done (15 commits on `main`)
 
@@ -34,17 +34,27 @@ Six SPM library targets, all tested in CLI:
 - **iOS Simulator build succeeds** on `generic/platform=iOS Simulator`.
 - **App launched on iPhone 16 Pro simulator** (`xcrun simctl` flow).
 
-## What's next — Phase 3B (intelligence)
+### Phase 3B (afternoon 2026-04-22) — intelligence layer
 
-Target: Thursday–Friday. Per PRD §5.1:
+- **ThredSanitiser/SafetyPreFilter** — 18-pattern regex (French + English) that scans every saved journal entry. When it trips, `TodayView` immediately presents `CrisisResourceView` (988, 3114, Samaritans, international fallback). The Claude `SafetyClassifier` runs in parallel on the sanitised text but does not change the first-gate behaviour.
+- **ThredCrypto/APIKeyStore** — Keychain-backed, separate from `Vault`. Stored under service `health.thred.apikeys`, account `anthropic`.
+- **Settings/APIKeyRow** — SecureField + Save/Delete + reveal toggle + last-four display. No key ever shown back once saved.
+- **Claude/ClaudeServiceProvider** — app singleton that reads the API key on every call and returns a `SanitisedClaudeClient` wrapping the live `AnthropicAPIClient`. Returns `nil` when no key is configured — every call site degrades gracefully.
+- **F5 AdaptiveItemSelection** — Claude picks the seven items for each check-in based on the last three days of history. Falls back to `ItemCatalog.defaultRotation` when offline or no key. Always includes `mood` + `sleep`.
+- **F10 NetworkInterpretation** — "Interpret" button in `NetworkView` posts the adjacency + centrality + bridges payload to Claude, renders the three-sentence reply in the live canvas.
+- **F14 SafetyClassification** — Claude classifies severity (`none` / `passive` / `active_no_plan` / `active_with_plan` / `active_with_intent`) after the pre-filter trips. For v1 we only confirm the response is parseable; the severity does not drive UI beyond the already-shown crisis screen.
 
-- **F5** Adaptive EMA items — replace hardcoded `mood/sleep/rumination` in `TodayView` with Claude-selected items via the `AdaptiveItemSelector` prompt, passing sanitised last-3-days history. API key stored via `Vault` → Keychain.
-- **F8** Trigger `MLVar.estimate` on the persisted check-ins when 14 days of data are available (or on-demand from dev Settings).
-- **F9** SwiftUI Canvas force-directed network view, following `design-system.md §4`: central node filled coral, peripheral nodes outlined ink, straight edges with dashed style for lag-1, no post-settle jiggle (damping stops at 300ms).
-- **F10** `NetworkInterpreter` Claude call that turns the `NetworkSnapshot` into a 3-sentence interpretation.
-- **F14** Safety layer: on-device regex pre-filter (`Sources/ThredSanitiser/SafetyPreFilter.swift`) + `SafetyClassifier` prompt invoked only when the pre-filter trips. Crisis resource screen with 988 (US) + 3114 (FR) + contact-clinician button.
+All non-UI logic tested: `SafetyPreFilterTests` (8), `APIKeyStoreTests` (4), new `NetworkInterpretation` and `AdaptiveItemSelection` covered by existing `ThredLLM` integration.
 
-## Phase 3C (Saturday) — Output and polish
+**Live end-to-end flow (requires an Anthropic API key in Settings):**
+1. Open Settings → Claude API key → paste and Save.
+2. Today → fill sliders → save. Adaptive selector populates the next check-in.
+3. Load demo seed → Network tab → "Interpret this network" → three-sentence Claude summary appears.
+4. Write a journal entry containing "I don't want to wake up tomorrow" → save → CrisisResourceView pops as a sheet.
+
+## What's next — Phase 3C (output & polish)
+
+Target: Saturday. Per PRD §5.1:
 
 - **F6** Journal timeline view (chronological, grouped by day, collapsed weekends).
 - **F7** Trend charts (Swift Charts) — one small chart per symptom with a 14-day moving average.

@@ -14,6 +14,10 @@ struct NetworkView: View {
     /// Under this threshold we fall back to raw pairwise correlations with heavy shrinkage.
     private let fullEstimationThreshold = 10
 
+    @State private var interpretation: String? = nil
+    @State private var isInterpreting: Bool = false
+    @State private var interpretationError: String? = nil
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -26,6 +30,7 @@ struct NetworkView: View {
                         )
                     } else {
                         canvas
+                        interpretationSection
                         explainer
                     }
                 }
@@ -64,6 +69,96 @@ struct NetworkView: View {
             .padding(Tokens.Spacing.md)
             .background(Color.thredSurface)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+    }
+
+    // MARK: — Claude interpretation
+
+    @ViewBuilder
+    private var interpretationSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            Text("INTERPRETATION").thredCaptionChrome()
+            if let interpretation {
+                Text(interpretation)
+                    .font(.thredBodyLarge())
+                    .foregroundStyle(Color.thredPrimaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Regenerate", action: requestInterpretation)
+                    .font(.thredCaption())
+                    .buttonStyle(.bordered)
+                    .tint(.thredInk)
+            } else if isInterpreting {
+                HStack(spacing: Tokens.Spacing.sm) {
+                    ProgressView().controlSize(.small)
+                    Text("Claude is reading your network…")
+                        .font(.thredCaption())
+                        .foregroundStyle(Color.thredMute)
+                }
+            } else if let interpretationError {
+                Text(interpretationError)
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredCoral)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Try again", action: requestInterpretation)
+                    .font(.thredCaption())
+                    .buttonStyle(.bordered)
+                    .tint(.thredInk)
+            } else {
+                Button(action: requestInterpretation) {
+                    Text(all.count >= fullEstimationThreshold ? "Interpret this network" : "Interpret what you see so far")
+                        .font(.thredBody())
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Layout.minHitTarget)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.thredIndigo)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+            }
+        }
+    }
+
+    private func requestInterpretation() {
+        let model = buildNetworkModel()
+        let adjacency = buildAdjacency()
+        isInterpreting = true
+        interpretationError = nil
+        interpretation = nil
+        Task {
+            do {
+                let result = try await NetworkInterpretation.interpret(
+                    model: model,
+                    adjacency: adjacency,
+                    client: ClaudeServiceProvider.shared.client()
+                )
+                await MainActor.run {
+                    interpretation = result
+                    isInterpreting = false
+                }
+            } catch let failure as NetworkInterpretation.Failure {
+                await MainActor.run {
+                    interpretationError = failure.localizedDescription
+                    isInterpreting = false
+                }
+            } catch {
+                await MainActor.run {
+                    interpretationError = "Interpretation failed: \(error.localizedDescription)"
+                    isInterpreting = false
+                }
+            }
+        }
+    }
+
+    private func buildAdjacency() -> [[Double]] {
+        let matrix: [[Double]] = all.map { entity in
+            let value = entity.toValue()
+            return participating.map { value.scores[$0] ?? 5.0 }
+        }
+        if matrix.count >= fullEstimationThreshold {
+            return MLVar.estimate(matrix).contemporaneous
+        }
+        return Array(
+            repeating: Array(repeating: 0.0, count: participating.count),
+            count: participating.count
+        )
     }
 
     // MARK: — Explainer
