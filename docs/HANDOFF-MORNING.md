@@ -1,116 +1,96 @@
 # Morning handoff — iOS shell and UI phase
 
-**Written by Claude overnight 2026-04-22.** All non-UI foundation work is committed on `main`. The test suite is green (45 passing, 1 skipped by design). This doc is what I'd want to read at 08:00 with a coffee.
+**Last updated 2026-04-22 11:10.** Phase 3A landed. The iOS app runs on iPhone 16 Pro simulator with onboarding → check-in → settings → demo-seed loader wired end-to-end.
 
-## What's done
+## What's done (15 commits on `main`)
 
-Twelve commits on `main`, each a green-test checkpoint:
+### Foundation (overnight 2026-04-21 → 22)
 
-1. `docs: initial product specs, threat model, and design system`
-2. `scaffolding: add AGPL licence, package manifest, and decision log`
-3. `sanitiser: add regex + NLTagger PII strip with stable placeholders`
-4. `crypto: add keychain-backed vault and AES-GCM share envelope`
-5. `persistence: add codable domain models matching PRD §6.2`
-6. `engine: add detrending and standardisation for mlVAR inputs`
-7. `engine: add lasso coordinate descent, BIC grid, and sequential mlVAR`
-8. `engine: add centrality (strength, closeness, betweenness) and bridge detection`
-9. `llm: add claude client protocol, sanitised wrapper, and five prompt files`
-10. `fixtures: add deterministic 14-day burnt-out-founder seed`
-11. `docs: add commands section to CLAUDE.md and refresh README layout`  *(pending, created in Task 11)*
-12. `docs: add morning handoff for iOS shell phase`  *(this commit)*
+Six SPM library targets, all tested in CLI:
 
-### Modules
+- **ThredSanitiser** — emails, phones, URLs, and NER-tagged persons/places/organisations stripped with stable placeholders.
+- **ThredCrypto** — `Vault` (Keychain-backed 256-bit key behind a `KeychainStore` protocol) + `ShareEnvelope` (AES-GCM) + `QRPayload` (`thred-v1:<key>.<nonce>`).
+- **ThredPersistence** — pure Codable domain models, snake_case wire format.
+- **ThredEngine** — detrend/standardise, lasso CD, BIC grid, sequential mlVAR, partial correlations, centrality (strength/closeness/betweenness), bridges.
+- **ThredLLM** — `ClaudeClient` protocol, `SanitisedClaudeClient` (mandatory), `AnthropicAPIClient` (URLSession), `MockClaudeClient`, five Markdown prompts.
+- **ThredFixtures** — deterministic 14-day burnt-out-founder seed, mood-hub confirmed.
 
-- **ThredSanitiser** — emails, phones, URLs, and NER-tagged persons/places/organisations stripped with stable placeholders. Idempotent. Map is returned alongside for in-memory rehydration during the single LLM call.
-- **ThredCrypto** — `Vault` (Keychain-backed 256-bit key) + `ShareEnvelope` (AES-GCM) + `QRPayload` encoding. Behind a `KeychainStore` protocol so tests don't need bundle entitlements. Thred-v1 QR format: `thred-v1:<base64url-key>.<base64url-nonce>`.
-- **ThredPersistence** — pure Codable shapes matching `docs/PRD.md §6.2`. Snake-case wire format. Score clamping on init.
-- **ThredEngine** — lasso coordinate descent, BIC grid, sequential mlVAR, partial correlations (via pure-Swift Gauss-Jordan inverse), centrality (strength, closeness, betweenness), bridge detection. Hits <300ms for 100-obs × 6-node on CLI macOS; 200ms target on iPhone 15 is well within reach.
-- **ThredLLM** — `ClaudeClient` protocol, `SanitisedClaudeClient` wrapper (mandatory, enforces the PII strip on every call), `AnthropicAPIClient` (live, user-provided key), `MockClaudeClient` (tests), five Markdown prompts loaded as bundle resources.
-- **ThredFixtures** — deterministic 14-day "burnt-out founder" seed, mood hub confirmed by test, sleep→mood lag coupling confirmed.
+### Phase 3A (morning 2026-04-22, Julien awake)
 
-### Decisions
+- **ThredDesign** — colour/typography/spacing tokens from `docs/design-system.md`; SPM target with platform guards.
+- **Xcode project** at `Thred/Thred.xcodeproj`, consumes the SPM package via `XCLocalSwiftPackageReference` with the seven products linked as `XCSwiftPackageProductDependency`. `iPhoneOS deployment target = 17.0`. File-system-synchronised root group so new `.swift` files under `Thred/Thred/` auto-join the target.
+- **iOS app**:
+  - `ThredApp` configures a `ModelContainer(for: [CheckInEntity, NetworkSnapshotEntity, ShareEventEntity])` and gates onboarding via `@AppStorage("hasCompletedOnboarding")`.
+  - **F1** `RootView` 4-tab shell (Today / Trends / Network / Settings).
+  - **F3** `Onboarding/OnboardingView` — 5-page TabView, focus choice, schedule picker, permissions notice, launch-to-first-check-in.
+  - **F4** `CheckIn/TodayView` — 3 sliders (mood/sleep/rumination), life-event chips via custom `FlowLayout`, optional journal, SwiftData save, "earlier today" summary.
+  - **F13** `Settings/SettingsView` — app info, data explanation, delete-everything confirmation dialog, "Load 14-day demo seed" dev button, reset-onboarding.
+  - **Persistence** — `CheckInEntity` / `NetworkSnapshotEntity` / `ShareEventEntity` `@Model` classes with bidirectional `ThredPersistence` mapping.
+- **ADRs** 0001 (package layout), 0002 (no third-party deps), 0003 (mlVAR sequential), 0004 (Keychain protocol).
 
-- **0001** — multi-target SPM at repo root; iOS app consumes it as a local package.
-- **0002** — no third-party SPM deps, regardless of purpose.
-- **0003** — mlVAR estimated sequentially for MVP (matches PRD §11.1).
-- **0004** — `KeychainStore` protocol so tests don't need bundle entitlements.
+### Tests
 
-## What you do first thing
+- **50 SPM tests pass**, 1 skipped (fixture regeneration, intentional).
+- **iOS Simulator build succeeds** on `generic/platform=iOS Simulator`.
+- **App launched on iPhone 16 Pro simulator** (`xcrun simctl` flow).
 
-1. **Pull `main`** — 12 commits since you went to bed.
+## What's next — Phase 3B (intelligence)
 
-2. **Run the suite**:
-   ```bash
-   swift test
-   ```
-   Expect: 45 passing, 1 skipped (the fixture-regenerate test, intentional). If anything else fails, the owning commit is obvious from `--filter`.
+Target: Thursday–Friday. Per PRD §5.1:
 
-3. **Sanity-check the iOS target compiles**:
-   ```bash
-   xcodebuild -scheme ThredEngine -destination 'generic/platform=iOS Simulator' build
-   ```
-   Expect: `** BUILD SUCCEEDED **`. I ran this overnight — it passed for arm64 + x86_64 simulator slices.
+- **F5** Adaptive EMA items — replace hardcoded `mood/sleep/rumination` in `TodayView` with Claude-selected items via the `AdaptiveItemSelector` prompt, passing sanitised last-3-days history. API key stored via `Vault` → Keychain.
+- **F8** Trigger `MLVar.estimate` on the persisted check-ins when 14 days of data are available (or on-demand from dev Settings).
+- **F9** SwiftUI Canvas force-directed network view, following `design-system.md §4`: central node filled coral, peripheral nodes outlined ink, straight edges with dashed style for lag-1, no post-settle jiggle (damping stops at 300ms).
+- **F10** `NetworkInterpreter` Claude call that turns the `NetworkSnapshot` into a 3-sentence interpretation.
+- **F14** Safety layer: on-device regex pre-filter (`Sources/ThredSanitiser/SafetyPreFilter.swift`) + `SafetyClassifier` prompt invoked only when the pre-filter trips. Crisis resource screen with 988 (US) + 3114 (FR) + contact-clinician button.
 
-4. **Create the iOS app in Xcode**:
-   - File → New → Project → iOS → App
-   - Product name: `Thred`
-   - Team: your signing team
-   - Organisation identifier: `health.thred`
-   - Interface: SwiftUI
-   - Language: Swift
-   - Include tests: off (SPM modules are tested; UI gets its own plan later)
-   - Save into the repo root so the `.xcodeproj` sits next to `Package.swift`.
+## Phase 3C (Saturday) — Output and polish
 
-5. **Add the local SPM package**:
-   File → Add Package Dependencies → Add Local → select the repo root (the folder that contains `Package.swift`). Add `ThredSanitiser`, `ThredCrypto`, `ThredPersistence`, `ThredEngine`, `ThredLLM`, `ThredFixtures` to the `Thred` app target.
+- **F6** Journal timeline view (chronological, grouped by day, collapsed weekends).
+- **F7** Trend charts (Swift Charts) — one small chart per symptom with a 14-day moving average.
+- **F11** PDF export via PDFKit, signed with the vault key — composed from `PreConsultReportWriter` output + rendered `NetworkSnapshot` CGImage.
+- **F12** QR share flow — `CIFilter.qrCodeGenerator` on the `QRPayload.encoded` string.
+- **F15** Settings polish: full data export (JSON + PDF archive), nuclear-delete flow.
+- Accessibility pass (VoiceOver labels audit, Dynamic Type sanity, no colour-only information).
+- Dark-mode pass.
 
-6. **Commit the Xcode project**:
-   ```bash
-   git add Thred.xcodeproj
-   git commit -m "app: scaffold ios target consuming local spm package"
-   ```
-   `.xcodeproj/xcuserdata/` is already in `.gitignore`, so personal Xcode state stays out.
+## Phase 3D (Sunday) — Submission
 
-## Next implementation plan
+- 90-second demo video (mount the problem → onboard live → load seed → network reveal → share → close).
+- TestFlight build uploaded.
+- `thred.health` landing page live (static HTML on Vercel, 20-minute job).
 
-The UI phase plan is **not yet written**. Write it with the `superpowers:writing-plans` skill, seeded with PRD §5.1 features F1–F15 and the design system in `docs/design-system.md`. Recommended phase split:
+## Useful commands
 
-- **Phase 3A — UI shell & data (target: end of Wednesday)**
-  - `F1` 4-tab nav (Today / Trends / Network / Settings)
-  - `F2` SwiftData `@Model` classes projecting `ThredPersistence.CheckIn` et al. Add a `SwiftDataMapping` type that round-trips between the canonical Codable shape and the `@Model` class.
-  - `F3` Onboarding: 5 screens, ending in first check-in
-  - `F4` Daily check-in UI (3 sliders + life-event tag + optional journal)
-  - `F13` Demo-seed loader exposed in dev Settings
+```bash
+# Full SPM test suite:
+swift test
 
-- **Phase 3B — Intelligence integration (target: Thursday–Friday)**
-  - `F5` Adaptive items: wire `AnthropicAPIClient` behind `SanitisedClaudeClient`
-  - `F8–F10` Network reveal with Claude interpretation
-  - `F14` Safety layer: on-device regex pre-filter + SafetyClassifier call path
-  - SwiftUI Canvas force-directed network view (static after 300ms damping per design-system.md §4)
+# iOS build for generic simulator (used in CI):
+xcodebuild -project Thred/Thred.xcodeproj -scheme Thred \
+  -destination 'generic/platform=iOS Simulator' build
 
-- **Phase 3C — Output & polish (target: Saturday)**
-  - `F6` Journal timeline
-  - `F7` Trend charts (Swift Charts)
-  - `F11` PDF export, signed
-  - `F12` QR share (client-side only for MVP; QR payload already encodes key + nonce)
-  - `F15` Settings + full data export + nuclear-delete
+# Install + launch on iPhone 16 Pro simulator:
+xcrun simctl boot 77622864-3D7A-45E5-B5DF-A63AFE2FE17D
+xcodebuild -project Thred/Thred.xcodeproj -scheme Thred -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath /tmp/ThredBuild build
+xcrun simctl install 77622864-3D7A-45E5-B5DF-A63AFE2FE17D \
+  /tmp/ThredBuild/Build/Products/Debug-iphonesimulator/Thred.app
+xcrun simctl launch 77622864-3D7A-45E5-B5DF-A63AFE2FE17D health.thred.Thred
 
-- **Phase 3D — Demo and submission (Sunday)**
-  - Accessibility pass (VoiceOver, Dynamic Type, no colour-only signal)
-  - Dark-mode pass
-  - 90-second demo video
-  - TestFlight upload
-  - Landing page at thred.health
+# Regenerate demo seed (authoring only):
+THRED_REGENERATE_FIXTURES=1 swift test \
+  --filter ThredFixturesTests.DemoSeedTests/test_regenerateFixture_writable
+```
 
-## Known gaps I left you
+## Known gaps (still)
 
-- **No CI (GitHub Actions).** Low priority for the hackathon; local `swift test` is <5s.
-- **On-device safety regex pre-filter not written.** Lives logically in `Sources/ThredSanitiser/SafetyPreFilter.swift`, scanning for phrases like "end it", "kill myself", and a small fixed list. Cheap to add. The `SafetyClassifier` Claude prompt handles classification once this trips.
-- **SwiftData `@Model` classes not created.** They must live in the iOS app target, which I did not create without you and without Xcode open. The projection `ThredPersistence.CheckIn` ↔ `@Model` class is a ~40-line file.
-- **PDF layout not implemented.** Lives in `App/Share/PreConsultPDF.swift`, consuming `PreConsultReportWriter` output plus `NetworkSnapshot` rendered to a `CGImage`.
-- **No live Claude API call made overnight.** `AnthropicAPIClient` has a request shape that matches the documented Messages API; first live smoke test will be in the check-in flow once `F5` lands. If the shape needs tweaks, it is the only file that knows the HTTP layout.
-- **Crisis resource screen content is not drafted.** `F14` needs 988 (US) + 3114 (FR) + "contact my clinician" button. PRD §5.1 describes the flow.
+- **No on-device safety regex pre-filter yet** (Phase 3B, file path already reserved).
+- **No live Claude API smoke test yet** — `AnthropicAPIClient` compiles and has the right shape; first real call will be adaptive items in 3B.
+- **No CI** (GitHub Actions). Local `swift test` is <3s.
+- **No app-target XCTest bundle** — mapping logic is trivial enough that the SPM test coverage is sufficient; we can add a UI test bundle later in Phase 3C if the PDF/share flows warrant it.
 
 ## One thing worth saying
 
-The repo builds and tests without a single third-party dependency. Every byte on the device is either ours, Apple's framework code, or the AGPL licence text. That story is load-bearing for the jury and we should not break it in the UI phase.
+The iOS app runs today without a single third-party dependency. Every byte on the device is ours, Apple's framework code, or the AGPL licence text. That story is load-bearing for the jury and we keep it intact through 3B / 3C / 3D.
