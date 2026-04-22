@@ -13,6 +13,7 @@
 		AB1004044444444444444444 /* ThredEngine in Frameworks */ = {isa = PBXBuildFile; productRef = CD2004044444444444444444 /* ThredEngine */; };
 		AB1005055555555555555555 /* ThredLLM in Frameworks */ = {isa = PBXBuildFile; productRef = CD2005055555555555555555 /* ThredLLM */; };
 		AB1006066666666666666666 /* ThredFixtures in Frameworks */ = {isa = PBXBuildFile; productRef = CD2006066666666666666666 /* ThredFixtures */; };
+		AB1007077777777777777777 /* ThredDesign in Frameworks */ = {isa = PBXBuildFile; productRef = CD2007077777777777777777 /* ThredDesign */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +39,7 @@
 				AB1004044444444444444444 /* ThredEngine in Frameworks */,
 				AB1005055555555555555555 /* ThredLLM in Frameworks */,
 				AB1006066666666666666666 /* ThredFixtures in Frameworks */,
+				AB1007077777777777777777 /* ThredDesign in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +88,7 @@
 				CD2004044444444444444444 /* ThredEngine */,
 				CD2005055555555555555555 /* ThredLLM */,
 				CD2006066666666666666666 /* ThredFixtures */,
+				CD2007077777777777777777 /* ThredDesign */,
 			);
 			productName = Thred;
 			productReference = 64425F7A2F98C458005B7790 /* Thred.app */;
@@ -413,6 +416,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 64425F882F98C493005B7790 /* XCLocalSwiftPackageReference "../../thred" */;
 			productName = ThredFixtures;
+		};
+		CD2007077777777777777777 /* ThredDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 64425F882F98C493005B7790 /* XCLocalSwiftPackageReference "../../thred" */;
+			productName = ThredDesign;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

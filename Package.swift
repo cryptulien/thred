@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "ThredEngine", targets: ["ThredEngine"]),
         .library(name: "ThredLLM", targets: ["ThredLLM"]),
         .library(name: "ThredFixtures", targets: ["ThredFixtures"]),
+        .library(name: "ThredDesign", targets: ["ThredDesign"]),
     ],
     targets: [
         .target(name: "ThredSanitiser"),
@@ -31,6 +32,7 @@ let package = Package(
             dependencies: ["ThredPersistence"],
             resources: [.process("Resources")]
         ),
+        .target(name: "ThredDesign"),
         .testTarget(name: "ThredSanitiserTests", dependencies: ["ThredSanitiser"]),
         .testTarget(name: "ThredCryptoTests", dependencies: ["ThredCrypto"]),
         .testTarget(name: "ThredPersistenceTests", dependencies: ["ThredPersistence"]),
@@ -43,6 +45,7 @@ let package = Package(
             name: "ThredFixturesTests",
             dependencies: ["ThredFixtures", "ThredEngine", "ThredPersistence"]
         ),
+        .testTarget(name: "ThredDesignTests", dependencies: ["ThredDesign"]),
     ],
     swiftLanguageModes: [.v6]
 )
