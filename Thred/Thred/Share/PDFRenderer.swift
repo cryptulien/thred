@@ -120,10 +120,19 @@ enum PDFRenderer {
 
     private static func drawFooter(in ctx: CGContext, report: PreConsultReport) {
         let mute = UIColor(red: 14/255, green: 16/255, blue: 32/255, alpha: 0.58)
+        let coral = UIColor(red: 216/255, green: 90/255, blue: 48/255, alpha: 1)
         let caption = UIFont.monospacedSystemFont(ofSize: 8, weight: .regular)
+
+        let aiNotice = "Generated with AI assistance (Claude). For review by a qualified mental-health professional."
         let generated = "Generated on \(report.generatedAt.formatted(date: .abbreviated, time: .shortened)) · On-device · No server storage"
         let signature = "Signed by device key · Verify offline"
 
+        // AI disclosure — coral-accented so it cannot be missed.
+        let aiAttr: [NSAttributedString.Key: Any] = [.font: caption, .foregroundColor: coral, .kern: 0.6]
+        let yTop = pageSize.height - margin - 6
+        (aiNotice as NSString).draw(at: CGPoint(x: margin, y: yTop), withAttributes: aiAttr)
+
+        // Generated / signed line
         let attr: [NSAttributedString.Key: Any] = [.font: caption, .foregroundColor: mute, .kern: 0.8]
         let y = pageSize.height - margin + 12
         (generated as NSString).draw(at: CGPoint(x: margin, y: y), withAttributes: attr)

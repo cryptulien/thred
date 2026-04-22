@@ -68,27 +68,35 @@ struct NetworkView: View {
     // MARK: — Canvas
 
     private var canvas: some View {
-        NetworkCanvasView(model: cachedModel) { idx in
+        NetworkSceneView(model: cachedModel) { idx in
             selectedNodeIndex = idx
         }
         .aspectRatio(1, contentMode: .fit)
-        .padding(Tokens.Spacing.md)
         .background(
             ZStack {
                 Color.thredSurface
-                // Very subtle radial shine so the background reads as a surface, not a flat fill.
                 RadialGradient(
                     colors: [
-                        Color.thredIndigo.opacity(0.08),
+                        Color.thredIndigo.opacity(0.10),
                         Color.clear,
                     ],
                     center: .center,
                     startRadius: 20,
-                    endRadius: 260
+                    endRadius: 300
                 )
             }
         )
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+        .overlay(alignment: .bottomLeading) {
+            HStack(spacing: 6) {
+                Image(systemName: "hand.tap")
+                Text("Tap for details · Drag to orbit · Pinch to zoom · Long-press to isolate")
+            }
+            .font(.thredMono(9))
+            .tracking(Tokens.Tracking.caption)
+            .foregroundStyle(Color.thredMute)
+            .padding(Tokens.Spacing.sm)
+        }
     }
 
     // MARK: — Sheet binding
@@ -121,6 +129,9 @@ struct NetworkView: View {
                     .font(.thredBodyLarge())
                     .foregroundStyle(Color.thredPrimaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                Label("Generated with Claude · Review with your clinician", systemImage: "sparkle")
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredMute)
                 Button("Regenerate", action: requestInterpretation)
                     .font(.thredCaption())
                     .buttonStyle(.bordered)

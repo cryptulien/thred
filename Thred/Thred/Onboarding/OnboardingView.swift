@@ -31,7 +31,8 @@ struct OnboardingView: View {
             focusChoice.tag(1)
             scheduleChoice.tag(2)
             permissionsNotice.tag(3)
-            readyToBegin.tag(4)
+            aiDisclosure.tag(4)
+            readyToBegin.tag(5)
         }
         .tabViewStyle(.page(indexDisplayMode: .always))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
@@ -127,6 +128,16 @@ struct OnboardingView: View {
         )
     }
 
+    private var aiDisclosure: some View {
+        OnboardingPage(
+            eyebrow: "BEFORE YOU BEGIN",
+            title: "Claude helps here.",
+            message: "Thrēd uses Claude AI to read your data and help you and your psychiatrist make sense of it. Every piece of AI-generated content is reviewed by you and your clinician before any clinical decision — Thrēd never acts on its own.\n\nClaude is used for: which items to ask at each check-in · the one-paragraph network interpretation · the clinical summary your psychiatrist reads · triage of entries that mention self-harm · extracting events and triggers from your journal.\n\nBefore anything leaves this device, names, places, phone numbers and emails are stripped on-device. Anthropic does not train models on your data.\n\nIf you'd rather not use Claude, skip the API key in Settings. The app works fully with deterministic fallbacks.",
+            primaryLabel: "I understand",
+            onPrimary: { advance() }
+        )
+    }
+
     private var readyToBegin: some View {
         OnboardingPage(
             eyebrow: "READY",
@@ -138,7 +149,7 @@ struct OnboardingView: View {
     }
 
     private func advance() {
-        withAnimation { pageIndex = min(pageIndex + 1, 4) }
+        withAnimation { pageIndex = min(pageIndex + 1, 5) }
     }
 }
 
