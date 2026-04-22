@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thrēd — thred.health</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0E1020;
+  --indigo:#2B2D7A;
+  --coral:#D85A30;
+  --paper:#F4F1EA;
+  --paper-2:#EAE6DC;
+  --rule:rgba(14,16,32,.14);
+  --mute:rgba(14,16,32,.58);
+}
+*,*::before,*::after{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11";font-size:17px;line-height:1.5;}
+a{color:inherit;text-decoration:none;}
+h1,h2,h3,h4{margin:0;font-weight:500;letter-spacing:-0.02em;}
+p{margin:0;}
+.container{max-width:1320px;margin:0 auto;padding:0 48px;}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;}
+.fraunces{font-family:'Fraunces',serif;font-weight:400;}
+.eyebrow{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);}
+.rule{height:1px;background:var(--rule);width:100%;}
+.coral{color:var(--coral);}
+.mute{color:var(--mute);}
+.tag{display:inline-block;padding:3px 10px;border-radius:2px;background:var(--paper-2);font:500 11px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;}
+.tag.coral{background:rgba(216,90,48,.12);color:var(--coral);}
+
+/* ── NAV ──────────────────────────────────────────────── */
+.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(244,241,234,.82);border-bottom:1px solid var(--rule);}
+.nav .row{display:flex;align-items:center;justify-content:space-between;height:64px;}
+.logo{font-family:'Fraunces',serif;font-weight:500;font-size:22px;letter-spacing:.02em;display:inline-flex;align-items:center;}
+.logo .bar{display:inline-block;width:18px;height:1.8px;background:currentColor;margin:0 3px;vertical-align:5px;}
+.navlinks{display:flex;gap:36px;font-size:14px;}
+.navlinks a{opacity:.72;}
+.navlinks a:hover{opacity:1;}
+.cta{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;background:var(--ink);color:#fff;border-radius:2px;font-size:14px;font-weight:500;}
+.cta.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink);}
+.cta.coral{background:var(--coral);color:#fff;}
+
+/* ── HERO ─────────────────────────────────────────────── */
+.hero{padding:80px 0 120px;position:relative;}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border:1px solid var(--rule);border-radius:100px;background:rgba(255,255,255,.6);}
+.hero-eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--coral);}
+.hero h1{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(64px,9vw,128px);line-height:.96;letter-spacing:-0.03em;margin-top:32px;}
+.hero h1 .italic{font-style:italic;color:var(--mute);}
+.hero h1 .coral{color:var(--coral);}
+.hero .lede{margin-top:40px;font-size:24px;line-height:1.45;max-width:780px;color:var(--ink);font-weight:400;}
+.hero .buttons{margin-top:40px;display:flex;gap:16px;flex-wrap:wrap;}
+.hero .specs{margin-top:64px;display:grid;grid-template-columns:repeat(4,1fr);gap:40px;border-top:1px solid var(--rule);padding-top:32px;}
+.hero .specs .k{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);}
+.hero .specs .v{font-family:'Fraunces',serif;font-weight:300;font-size:44px;line-height:1;margin-top:6px;letter-spacing:-0.02em;}
+.hero .specs .s{font-size:13px;color:var(--mute);margin-top:4px;}
+
+/* ── NETWORK SECTION ──────────────────────────────────── */
+.netshow{padding:100px 0 120px;background:var(--ink);color:#EFECE3;position:relative;overflow:hidden;}
+.netshow .grid{display:grid;grid-template-columns:5fr 7fr;gap:80px;align-items:center;}
+.netshow h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1.02;letter-spacing:-0.025em;}
+.netshow h2 .italic{font-style:italic;opacity:.55;}
+.netshow .body{margin-top:28px;font-size:19px;line-height:1.55;max-width:480px;opacity:.75;}
+.netshow .cite{margin-top:24px;font:500 12px 'JetBrains Mono',monospace;letter-spacing:.1em;color:var(--coral);}
+.netshow svg circle{transform-origin:center;}
+.netshow .foot{margin-top:80px;padding-top:32px;border-top:1px solid rgba(255,255,255,.15);display:flex;justify-content:space-between;font:500 12px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;opacity:.55;}
+
+/* ── HOW IT WORKS ─────────────────────────────────────── */
+.how{padding:120px 0;}
+.how h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1;letter-spacing:-0.025em;max-width:900px;}
+.how h2 .italic{font-style:italic;color:var(--mute);}
+.steps{margin-top:80px;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--rule);border:1px solid var(--rule);}
+.step{background:var(--paper);padding:40px;min-height:340px;display:flex;flex-direction:column;}
+.step .k{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--coral);}
+.step .num{font-family:'Fraunces',serif;font-weight:300;font-size:96px;line-height:.9;letter-spacing:-0.03em;margin-top:16px;opacity:.18;}
+.step h3{font-size:28px;margin-top:8px;}
+.step p{margin-top:12px;font-size:16px;line-height:1.55;color:var(--mute);}
+.step .foot{margin-top:auto;padding-top:20px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.08em;color:var(--mute);}
+
+/* ── PRIVACY ──────────────────────────────────────────── */
+.privacy{padding:120px 0;background:var(--paper-2);}
+.privacy h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1;letter-spacing:-0.025em;}
+.privacy .grid{margin-top:64px;display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:start;}
+.tick-list{display:flex;flex-direction:column;gap:20px;}
+.tick{display:grid;grid-template-columns:32px 1fr;gap:16px;font-size:17px;line-height:1.5;padding:16px 0;border-top:1px solid var(--rule);}
+.tick:first-child{border-top:none;padding-top:0;}
+.tick .n{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.1em;color:var(--mute);padding-top:3px;}
+.stack{font-family:'JetBrains Mono',monospace;font-size:14px;line-height:1.7;background:#fff;padding:32px;border:1px solid var(--rule);}
+.stack .k{color:var(--mute);}
+.stack .group{font-size:11px;letter-spacing:.14em;color:var(--coral);text-transform:uppercase;margin:16px 0 6px;}
+.stack .group.first{margin-top:0;}
+
+/* ── CLINICIAN ────────────────────────────────────────── */
+.clin{padding:120px 0;}
+.clin .head{display:flex;justify-content:space-between;align-items:flex-end;gap:80px;flex-wrap:wrap;}
+.clin h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1;letter-spacing:-0.025em;max-width:800px;}
+.clin .body{max-width:360px;font-size:17px;line-height:1.55;color:var(--mute);}
+.report{margin-top:64px;background:#fff;border:1px solid var(--rule);padding:56px;display:grid;grid-template-columns:260px 1fr;gap:48px;}
+.report .meta .k{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);}
+.report .meta .v{font-family:'Fraunces',serif;font-size:20px;margin-top:4px;margin-bottom:18px;}
+.report .name{font-family:'Fraunces',serif;font-size:40px;line-height:1.05;margin-bottom:24px;}
+.report .block{border-top:1px solid var(--rule);padding-top:20px;margin-top:20px;}
+.report h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-family:'JetBrains Mono',monospace;margin-bottom:10px;font-weight:500;}
+.report .lede{font-family:'Fraunces',serif;font-size:22px;line-height:1.45;font-weight:400;}
+.alerts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;}
+.alert{background:var(--paper);padding:14px;border-left:3px solid var(--coral);}
+.alert .t{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--coral);font-family:'JetBrains Mono',monospace;}
+.alert .b{font-size:14px;line-height:1.4;margin-top:6px;}
+
+/* trend chart ────────────────────────── */
+.trend{width:100%;height:120px;margin-top:12px;}
+.tags-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+
+/* ── EVIDENCE ─────────────────────────────────────────── */
+.evi{padding:120px 0;background:var(--ink);color:#EFECE3;}
+.evi h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1;letter-spacing:-0.025em;}
+.evi .quote{margin-top:48px;font-family:'Fraunces',serif;font-weight:300;font-size:48px;line-height:1.2;max-width:1100px;}
+.evi .quote .coral{color:var(--coral);font-style:italic;}
+.evi .refs{margin-top:80px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;}
+.ref{border-top:1px solid rgba(255,255,255,.2);padding-top:20px;}
+.ref .n{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.14em;color:var(--coral);}
+.ref .t{margin-top:10px;font-size:17px;line-height:1.45;}
+.ref .c{margin-top:10px;font:500 12px 'JetBrains Mono',monospace;letter-spacing:.05em;color:rgba(239,236,227,.55);}
+
+/* ── OPEN SOURCE ──────────────────────────────────────── */
+.os{padding:120px 0;}
+.os .grid{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center;}
+.os h2{font-family:'Fraunces',serif;font-weight:400;font-size:72px;line-height:1;letter-spacing:-0.025em;}
+.os h2 .coral{color:var(--coral);}
+.os .body{margin-top:24px;font-size:18px;line-height:1.55;color:var(--mute);max-width:480px;}
+.terminal{background:var(--ink);color:#EFECE3;padding:32px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.8;border-radius:2px;}
+.terminal .prompt{color:var(--coral);}
+.terminal .dim{opacity:.55;}
+.terminal .green{color:#8BC49A;}
+.terminal .head{display:flex;gap:6px;margin-bottom:18px;}
+.terminal .head span{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.22);}
+
+/* ── WAITLIST ─────────────────────────────────────────── */
+.wait{padding:140px 0;background:var(--indigo);color:#EFECE3;text-align:center;}
+.wait h2{font-family:'Fraunces',serif;font-weight:400;font-size:clamp(56px,8vw,112px);line-height:.98;letter-spacing:-0.028em;}
+.wait h2 .italic{font-style:italic;opacity:.55;}
+.wait .coral{color:var(--coral);}
+.wait p{margin-top:28px;font-size:20px;opacity:.72;max-width:700px;margin-left:auto;margin-right:auto;}
+.wait form{margin-top:44px;display:flex;gap:10px;max-width:520px;margin-left:auto;margin-right:auto;}
+.wait input{flex:1;height:56px;padding:0 18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font-family:inherit;font-size:16px;border-radius:2px;outline:none;}
+.wait input::placeholder{color:rgba(255,255,255,.45);}
+.wait button{height:56px;padding:0 24px;background:var(--coral);color:#fff;border:0;font-family:inherit;font-size:15px;font-weight:600;border-radius:2px;letter-spacing:.02em;cursor:pointer;}
+.wait .small{margin-top:18px;font-size:13px;opacity:.55;}
+
+/* ── FOOTER ───────────────────────────────────────────── */
+footer{padding:64px 0 48px;border-top:1px solid var(--rule);}
+footer .row{display:flex;justify-content:space-between;gap:48px;flex-wrap:wrap;align-items:flex-start;}
+footer .cols{display:grid;grid-template-columns:repeat(3,auto);gap:64px;}
+footer .col h5{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:14px;}
+footer .col a{display:block;font-size:14px;padding:4px 0;opacity:.8;}
+footer .col a:hover{opacity:1;color:var(--coral);}
+footer .bottom{margin-top:48px;padding-top:24px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);}
+
+@media(max-width:900px){
+  .container{padding:0 24px;}
+  .hero{padding:48px 0 72px;}
+  .hero .specs{grid-template-columns:1fr 1fr;}
+  .netshow .grid,.os .grid,.privacy .grid{grid-template-columns:1fr;gap:48px;}
+  .steps,.evi .refs,.alerts{grid-template-columns:1fr;}
+  .report{grid-template-columns:1fr;padding:32px;}
+  .navlinks{display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<header class="nav">
+  <div class="container row">
+    <a class="logo">Thr<span class="bar"></span>ēd</a>
+    <nav class="navlinks">
+      <a>Method</a>
+      <a>Privacy</a>
+      <a>For clinicians</a>
+      <a>Research</a>
+      <a>Open source</a>
+    </nav>
+    <div style="display:flex;gap:12px;">
+      <a class="cta ghost">Read the paper</a>
+      <a class="cta">Join waitlist</a>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <span class="hero-eyebrow mono"><span class="dot"></span>Open beta · iOS 17+ · AGPLv3</span>
+    <h1>
+      Your disorder<br>
+      is not a diagnosis.<br>
+      <span class="italic">It's a network.</span>
+    </h1>
+    <p class="lede">
+      Thrēd builds your individual psychopathology network from 15-second daily check-ins — then shows you the loops that feed it. Runs entirely on your phone. Never hits a server. Shares with your clinician only when, and only what, you choose.
+    </p>
+    <div class="buttons">
+      <a class="cta coral">Join the TestFlight →</a>
+      <a class="cta ghost">View on GitHub</a>
+    </div>
+    <div class="specs">
+      <div><div class="k">Check-in</div><div class="v">15<span style="font-size:20px;color:var(--mute);margin-left:2px;">sec</span></div><div class="s">Three adaptive sliders, daily.</div></div>
+      <div><div class="k">First network</div><div class="v">14<span style="font-size:20px;color:var(--mute);margin-left:2px;">days</span></div><div class="s">Estimated fully on-device.</div></div>
+      <div><div class="k">Data leaves phone</div><div class="v">0<span style="font-size:20px;color:var(--mute);margin-left:2px;">bytes</span></div><div class="s">Without your explicit share.</div></div>
+      <div><div class="k">Source code</div><div class="v">100<span style="font-size:20px;color:var(--mute);margin-left:2px;">%</span></div><div class="s">Public · AGPLv3 · audit any line.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- NETWORK SHOW -->
+<section class="netshow">
+  <div class="container">
+    <div class="grid">
+      <div>
+        <div class="eyebrow" style="color:rgba(239,236,227,.55)">The method</div>
+        <h2 style="margin-top:20px;">Symptoms<br><span class="italic">are</span> the disorder.</h2>
+        <p class="body">
+          Borsboom's network theory of psychopathology says there's no hidden "depression" causing your symptoms. Your symptoms cause each other — sleep drags mood, mood feeds rumination, rumination kills sleep. Thrēd estimates that network for you, person-specific, on-device, in under 200ms on an iPhone 15.
+        </p>
+        <div class="cite">BORSBOOM · WORLD PSYCHIATRY · 2017</div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;">
+        <svg viewBox="0 0 600 520" width="100%" style="max-width:580px;">
+          <g stroke="#EFECE3" fill="none" stroke-linecap="round">
+            <line x1="300" y1="260" x2="140" y2="140" stroke-width="4" opacity=".75"/>
+            <line x1="300" y1="260" x2="470" y2="130" stroke-width="3" opacity=".55"/>
+            <line x1="300" y1="260" x2="460" y2="410" stroke-width="3.5" opacity=".7"/>
+            <line x1="300" y1="260" x2="130" y2="380" stroke-width="2.5" opacity=".45"/>
+            <line x1="300" y1="260" x2="320" y2="80" stroke-width="2" opacity=".35" stroke-dasharray="6 6"/>
+            <line x1="140" y1="140" x2="320" y2="80" stroke-width="1.5" opacity=".3"/>
+            <line x1="470" y1="130" x2="460" y2="410" stroke-width="1.5" opacity=".28" stroke-dasharray="6 6"/>
+            <line x1="130" y1="380" x2="460" y2="410" stroke-width="1.5" opacity=".22"/>
+          </g>
+          <circle cx="300" cy="260" r="38" fill="#D85A30"/>
+          <text x="300" y="266" text-anchor="middle" fill="#fff" font-family="Inter" font-weight="600" font-size="16">mood</text>
+          <g font-family="Inter" font-size="14" font-weight="500" fill="#EFECE3">
+            <circle cx="140" cy="140" r="24" fill="none" stroke="#EFECE3" stroke-width="2"/><text x="140" y="145" text-anchor="middle">sleep</text>
+            <circle cx="470" cy="130" r="24" fill="none" stroke="#EFECE3" stroke-width="2"/><text x="470" y="135" text-anchor="middle">rumin.</text>
+            <circle cx="460" cy="410" r="22" fill="none" stroke="#EFECE3" stroke-width="2"/><text x="460" y="415" text-anchor="middle">worry</text>
+            <circle cx="130" cy="380" r="22" fill="none" stroke="#EFECE3" stroke-width="2"/><text x="130" y="385" text-anchor="middle">energy</text>
+            <circle cx="320" cy="80" r="20" fill="none" stroke="#EFECE3" stroke-width="2"/><text x="320" y="85" text-anchor="middle">social</text>
+          </g>
+          <text x="300" y="500" text-anchor="middle" font-family="JetBrains Mono" font-size="11" letter-spacing=".1em" fill="#EFECE3" opacity=".55">
+            FIG. 1 — Your network · solid = contemporaneous · dashed = lag-1
+          </text>
+        </svg>
+      </div>
+    </div>
+    <div class="foot">
+      <span>mlVAR · LASSO-regularised · Swift + Accelerate</span>
+      <span>Fig. 1</span>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="how">
+  <div class="container">
+    <div class="eyebrow">How it works</div>
+    <h2 style="margin-top:20px;">
+      Three taps a day.<br>
+      <span class="italic">Fourteen days to your first network.</span>
+    </h2>
+
+    <div class="steps">
+      <div class="step">
+        <span class="k">Step 01 — Check in</span>
+        <span class="num">15s</span>
+        <h3>Adaptive EMA.</h3>
+        <p>Three sliders, 0–10. Items picked from your last 3 days of history so we ask what's most likely to vary today — not the same questions forever. Voice-to-text journaling if you want it.</p>
+        <div class="foot">Mood · Sleep · Rumination · Worry · Energy · Social · +4</div>
+      </div>
+      <div class="step">
+        <span class="k">Step 02 — Estimate</span>
+        <span class="num">14d</span>
+        <h3>On-device mlVAR.</h3>
+        <p>Swift + Accelerate estimates a lag-1 VAR with LASSO regularisation, inverts the residual covariance to partial correlations, ranks nodes by strength and closeness centrality.</p>
+        <div class="foot">&lt;200ms · iPhone 15 · no cloud, no sync</div>
+      </div>
+      <div class="step">
+        <span class="k">Step 03 — Reveal</span>
+        <span class="num">1p</span>
+        <h3>Clinician-ready report.</h3>
+        <p>Your network in plain English. Tap share, select window, generate an AES-256-GCM encrypted PDF. The decryption key rides inside the QR — your clinician's browser decrypts locally. The server never sees plaintext.</p>
+        <div class="foot">24h TTL · zero-knowledge relay</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="privacy">
+  <div class="container">
+    <div class="eyebrow">Privacy is an architecture, not a pitch</div>
+    <h2 style="margin-top:20px;max-width:1100px;">
+      If we can see it,<br>so can everyone else.<br>
+      <span class="fraunces" style="color:var(--mute);font-style:italic;">So we built it so we can't.</span>
+    </h2>
+
+    <div class="grid">
+      <div class="tick-list">
+        <div class="tick"><span class="n">01</span><span><b>Data at rest.</b> SQLCipher with a 256-bit key stored in iCloud Keychain. Face ID to unlock.</span></div>
+        <div class="tick"><span class="n">02</span><span><b>Data in transit.</b> Only the minimum context is sent to Anthropic. Named entities are stripped on-device before any API call leaves.</span></div>
+        <div class="tick"><span class="n">03</span><span><b>Sharing.</b> AES-256-GCM encrypted PDF or JSON. The decryption key rides in the QR — it never touches our servers.</span></div>
+        <div class="tick"><span class="n">04</span><span><b>Deletion.</b> One button: all data, all keys, all pending shares — gone. Confirmed by Face ID.</span></div>
+        <div class="tick"><span class="n">05</span><span><b>Audit.</b> AGPLv3 on day one. Read every line before you trust us.</span></div>
+      </div>
+      <div class="stack">
+        <div class="group first">// stack</div>
+        <div><span class="k">platform</span>&nbsp;&nbsp;iOS 17+ · iPhone</div>
+        <div><span class="k">language</span>&nbsp;&nbsp;Swift 6 · SwiftUI</div>
+        <div><span class="k">store</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;SwiftData + encrypted SQLite</div>
+        <div><span class="k">numeric</span>&nbsp;&nbsp;&nbsp;Accelerate / vDSP</div>
+        <div><span class="k">charts</span>&nbsp;&nbsp;&nbsp;&nbsp;Swift Charts (native)</div>
+        <div><span class="k">graph</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Canvas + force-directed</div>
+        <div><span class="k">llm</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Claude 4.7 Sonnet</div>
+        <div><span class="k">crypto</span>&nbsp;&nbsp;&nbsp;&nbsp;CryptoKit + CommonCrypto</div>
+        <div><span class="k">pdf</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;PDFKit + signed</div>
+        <div class="group">// explicitly absent</div>
+        <div class="k">— no analytics SDK</div>
+        <div class="k">— no crash reporter</div>
+        <div class="k">— no third-party logging</div>
+        <div class="k">— no user account</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CLINICIAN -->
+<section class="clin">
+  <div class="container">
+    <div class="head">
+      <div>
+        <div class="eyebrow">For clinicians</div>
+        <h2 style="margin-top:20px;">One page.<br>Thirty-second read.</h2>
+      </div>
+      <p class="body">Patients arrive with structure instead of vague recall. You scan a QR; the report decrypts in your browser. Nothing hits our servers, nothing touches the EMR you don't want it near.</p>
+    </div>
+
+    <!-- report preview -->
+    <div class="report">
+      <div class="meta">
+        <div class="k">Patient</div><div class="v">E. Walker · 34F</div>
+        <div class="k">Window</div><div class="v">Apr 7 – 21, 2026</div>
+        <div class="k">Focus</div><div class="v">GAD + MDD</div>
+        <div class="k">Medication</div><div class="v">Sertraline 50mg · Xanax PRN</div>
+        <div class="k">Shared by</div><div class="v">Patient · Face ID verified</div>
+      </div>
+
+      <div>
+        <div class="name">Pre-consultation<br/>synthesis</div>
+
+        <div class="block" style="border-top:0;margin-top:0;padding-top:0;">
+          <h4>Narrative summary</h4>
+          <p class="lede">Mood sat at the center of a tightly-connected two-week network, most strongly linked to rumination and sleep. Four nights below 6 hours preceded next-day mood drops. Patient reports increased work stress and re-engaged with walking routine over the weekend.</p>
+        </div>
+
+        <div class="block">
+          <h4>Trend · 14 days</h4>
+          <svg class="trend" viewBox="0 0 600 120" preserveAspectRatio="none">
+            <g stroke="rgba(14,16,32,.1)">
+              <line x1="0" x2="600" y1="20" y2="20"/>
+              <line x1="0" x2="600" y1="60" y2="60"/>
+              <line x1="0" x2="600" y1="100" y2="100"/>
+            </g>
+            <polyline fill="none" stroke="#0E1020" stroke-width="2"
+              points="10,70 50,60 90,80 130,90 170,75 210,85 250,95 290,80 330,70 370,65 410,50 450,60 490,45 530,40 570,50"/>
+            <polyline fill="none" stroke="#D85A30" stroke-width="2" stroke-dasharray="4 4"
+              points="10,40 50,45 90,38 130,32 170,42 210,35 250,28 290,40 330,48 370,52 410,62 450,58 490,70 530,78 570,75"/>
+          </svg>
+          <div style="display:flex;gap:20px;margin-top:6px;font:500 11px 'JetBrains Mono',monospace;color:var(--mute);letter-spacing:.08em;">
+            <span><span style="display:inline-block;width:12px;height:2px;background:var(--ink);vertical-align:3px;margin-right:5px;"></span>MOOD (0 worst · 10 best)</span>
+            <span><span style="display:inline-block;width:12px;height:2px;background:var(--coral);vertical-align:3px;margin-right:5px;"></span>RUMINATION</span>
+          </div>
+        </div>
+
+        <div class="block">
+          <h4>Top alerts</h4>
+          <div class="alerts">
+            <div class="alert"><div class="t">Loop · 4×</div><div class="b">Sleep &lt;6h → next-day mood drop ≥2 points</div></div>
+            <div class="alert"><div class="t">Bridge node</div><div class="b">Rumination connects anxiety ↔ depression cluster</div></div>
+            <div class="alert"><div class="t">Adherence</div><div class="b">Sertraline taken 13/14 days · Xanax used 2×</div></div>
+          </div>
+        </div>
+
+        <div class="block">
+          <h4>Life events (patient-tagged)</h4>
+          <div class="tags-row">
+            <span class="tag">work stress · 5</span>
+            <span class="tag">family · 2</span>
+            <span class="tag">sleep disruption · 4</span>
+            <span class="tag coral">conflict · 1</span>
+            <span class="tag">exercise · 3</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EVIDENCE -->
+<section class="evi">
+  <div class="container">
+    <div class="eyebrow" style="color:rgba(239,236,227,.6)">The evidence we're building on</div>
+    <h2 style="margin-top:20px;">Built by a psychiatrist.<br>Sourced like a paper.</h2>
+
+    <p class="quote">
+      90% of mental-health apps lose their users within 30 days.<br>
+      <span class="coral">We think that's a paradigm problem,</span><br>
+      not a retention problem.
+    </p>
+
+    <div class="refs">
+      <div class="ref"><div class="n">REF · 01</div><div class="t">A network theory of mental disorders.</div><div class="c">Borsboom · World Psychiatry · 2017</div></div>
+      <div class="ref"><div class="n">REF · 02</div><div class="t">Efficacy of mental-health smartphone apps for depression &amp; anxiety — meta-analysis of 176 RCTs.</div><div class="c">Linardon et al. · World Psychiatry · 2024</div></div>
+      <div class="ref"><div class="n">REF · 03</div><div class="t">Uptake, adherence, and attrition in clinical trials of depression &amp; anxiety apps.</div><div class="c">Liu, Torous et al. · JAMA Psychiatry · 2025</div></div>
+      <div class="ref"><div class="n">REF · 04</div><div class="t">Psychopathological networks: theory, methods and practice.</div><div class="c">Epskamp et al. · Behav Res Ther · 2022</div></div>
+      <div class="ref"><div class="n">REF · 05</div><div class="t">Engagement and attrition in digital mental health — international consensus.</div><div class="c">Torous, Cipriani et al. · npj Digital Medicine · 2025</div></div>
+      <div class="ref"><div class="n">REF · 06</div><div class="t">Diagnostic biomarkers for OCD: a reasonable quest or ignis fatuus?</div><div class="c">Fullana et al. · Neurosci Biobehav Rev · 2020</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- OPEN SOURCE -->
+<section class="os">
+  <div class="container">
+    <div class="grid">
+      <div>
+        <div class="eyebrow">Open source, day one</div>
+        <h2 style="margin-top:20px;">Trust isn't a promise.<br><span class="coral">It's a diff.</span></h2>
+        <p class="body">
+          Every line of the client app is public under AGPLv3. Read it, fork it, audit the crypto, fuzz the mlVAR engine. Contribute if you'd like — patients and clinicians included. A CLA keeps future dual-licensing possible.
+        </p>
+        <div style="margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="cta">Clone the repo →</a>
+          <a class="cta ghost">Read SECURITY.md</a>
+        </div>
+      </div>
+      <div class="terminal">
+        <div class="head"><span></span><span></span><span></span></div>
+        <div><span class="prompt">$</span> git clone <span class="green">github.com/thred-health/thred-ios</span></div>
+        <div class="dim">Cloning into 'thred-ios'…</div>
+        <div class="dim">remote: Enumerating objects: 3,412, done.</div>
+        <div class="dim">Receiving objects: 100% (3,412/3,412), 14.2 MiB</div>
+        <div style="height:12px;"></div>
+        <div><span class="prompt">$</span> cd thred-ios &amp;&amp; ls</div>
+        <div><span class="dim">App/ &nbsp; Engine/ &nbsp; Crypto/ &nbsp; LLM/ &nbsp; Tests/</span></div>
+        <div><span class="dim">LICENSE-AGPLv3 &nbsp; SECURITY.md &nbsp; README.md</span></div>
+        <div style="height:12px;"></div>
+        <div><span class="prompt">$</span> swift test <span class="green">--filter mlVAREngineTests</span></div>
+        <div class="dim">Test Suite 'mlVAREngineTests' started</div>
+        <div class="green">✓ LassoRegression_fitsKnownFixture</div>
+        <div class="green">✓ CentralityRankings_matchRGroundTruth</div>
+        <div class="green">✓ Bootstrap_confidenceIntervals</div>
+        <div class="green">✓ BridgeDetection_comorbidNetwork</div>
+        <div class="dim">Test Suite 'mlVAREngineTests' passed (0.186s)</div>
+        <div style="height:12px;"></div>
+        <div><span class="prompt">$</span> <span style="display:inline-block;width:8px;height:14px;background:#EFECE3;vertical-align:-2px;"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WAITLIST -->
+<section class="wait">
+  <div class="container">
+    <span class="eyebrow" style="color:rgba(239,236,227,.55);">Closed beta · summer 2026</span>
+    <h2 style="margin-top:24px;">
+      One app.<br>
+      Zero servers.<br>
+      <span class="coral">Fully open.</span>
+    </h2>
+    <p>Built in 48 hours with Claude Code, for every person who ever typed their worst thought into a mood tracker and wondered where it went.</p>
+    <form onsubmit="event.preventDefault();this.querySelector('button').textContent='On the list ✓';">
+      <input type="email" placeholder="your@email.com" required/>
+      <button>Request invite</button>
+    </form>
+    <div class="small">iOS 17+ · iPhone · we'll email you once · we won't sell your address, that would be funny</div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="row">
+      <div style="max-width:320px;">
+        <div class="logo" style="font-size:28px;">Thr<span class="bar" style="width:22px;height:2px;margin:0 4px;vertical-align:7px;"></span>ēd</div>
+        <p class="mute" style="font-size:13px;margin-top:16px;line-height:1.5;">An open-source psychopathology network for the person it's about. Julien Lelandais, MD — psychiatry resident, CHU de Caen.</p>
+      </div>
+      <div class="cols">
+        <div class="col">
+          <h5>Product</h5>
+          <a>The method</a><a>For clinicians</a><a>Privacy model</a><a>Changelog</a>
+        </div>
+        <div class="col">
+          <h5>Research</h5>
+          <a>Bibliography</a><a>Pilot study</a><a>IRB protocol</a><a>Contact research</a>
+        </div>
+        <div class="col">
+          <h5>Open</h5>
+          <a>GitHub</a><a>License (AGPLv3)</a><a>Security</a><a>Report a bug</a>
+        </div>
+      </div>
+    </div>
+    <div class="bottom">
+      <span>© 2026 Thrēd · Caen, FR</span>
+      <span>Not a medical device · If you are in crisis call 988 (US) or 3114 (FR)</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
