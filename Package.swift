@@ -24,12 +24,12 @@ let package = Package(
         .target(
             name: "ThredLLM",
             dependencies: ["ThredSanitiser", "ThredPersistence"],
-            resources: [.copy("Prompts")]
+            resources: [.process("Prompts")]
         ),
         .target(
             name: "ThredFixtures",
             dependencies: ["ThredPersistence"],
-            resources: [.copy("Resources")]
+            resources: [.process("Resources")]
         ),
         .testTarget(name: "ThredSanitiserTests", dependencies: ["ThredSanitiser"]),
         .testTarget(name: "ThredCryptoTests", dependencies: ["ThredCrypto"]),
