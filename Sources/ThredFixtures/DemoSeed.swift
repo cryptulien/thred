@@ -33,69 +33,86 @@ public enum DemoSeed {
         try data.write(to: url)
     }
 
+    /// Number of days covered by the seed. 28 days = 4 weeks of daily check-ins,
+    /// which is the standard EMA study length in the literature and gives mlVAR
+    /// enough observations for a stable contemporaneous network with 6 nodes.
+    public static let windowDays = 28
+
     static func synthesise() -> [CheckIn] {
         var rng = SeededRandom(seed: 20260422)
-        let start = ISO8601DateFormatter().date(from: "2026-04-08T08:00:00Z")!
-        let anchors: [TimeInterval] = [0, 6 * 3600, 12 * 3600]
+        // One daily check-in at 20:00 local, `windowDays` total — matches MVP cadence.
+        let start = ISO8601DateFormatter().date(from: "2026-03-25T20:00:00Z")!
         var out: [CheckIn] = []
 
-        // Narrative: sleep deteriorates D0..D5 from 7 → 4 then recovers after a
-        // mid-week pitch at D7. Mood tracks sleep with a one-day lag and then becomes
-        // the common upstream for every downstream variable — this is what makes mood
-        // the hub in the contemporaneous network.
-        for day in 0..<14 {
+        // Narrative across 4 weeks:
+        //   Week 1 — settling in, mood stable (7).
+        //   Week 2 — sleep deteriorates mid-week, mood follows with one-day lag.
+        //   Week 3 — pitch on D18, journal entry the evening, sleep begins to recover.
+        //   Week 4 — mood rebuilds as sleep restores.
+        // Mood is the common upstream for every downstream variable, so the
+        // contemporaneous network puts mood at the centre.
+        for day in 0..<Self.windowDays {
             let sleepToday = sleepCurve(day)
             let sleepYesterday = sleepCurve(day - 1)
             let moodBase = clamp(4.0 + 0.9 * (sleepYesterday - 5.0) + rng.gauss() * 0.25)
-            // All four downstream variables depend on mood directly with independent noise.
-            // This produces a mood-centred contemporaneous network.
+            // All downstream variables depend on mood directly with independent noise.
             let anxietyBase = clamp(6.5 - 0.65 * moodBase + rng.gauss() * 0.3)
             let ruminationBase = clamp(6.0 - 0.55 * moodBase + rng.gauss() * 0.3)
             let energyBase = clamp(1.5 + 0.7 * moodBase + rng.gauss() * 0.3)
             let socialBase = clamp(0.8 + 0.8 * moodBase + rng.gauss() * 0.3)
+            let concentrationBase = clamp(1.5 + 0.65 * moodBase + rng.gauss() * 0.3)
+            let selfWorthBase = clamp(1.0 + 0.75 * moodBase + rng.gauss() * 0.3)
 
-            for a in anchors {
-                let ts = start.addingTimeInterval(Double(day) * 86_400 + a)
-                let scores: [SymptomCode: Double] = [
-                    .mood: clamp(moodBase + rng.gauss() * 0.2),
-                    .sleep: clamp(sleepToday + rng.gauss() * 0.15),
-                    .rumination: clamp(ruminationBase + rng.gauss() * 0.2),
-                    .anxiety: clamp(anxietyBase + rng.gauss() * 0.2),
-                    .energy: clamp(energyBase + rng.gauss() * 0.2),
-                    .social: clamp(socialBase + rng.gauss() * 0.2),
-                ]
-                out.append(CheckIn(
-                    id: UUID(uuidString: seededUUID(day: day, anchor: a))!,
-                    timestamp: ts,
-                    scores: scores,
-                    lifeEvent: (day == 3 || day == 7) ? .work : nil,
-                    journal: day == 7 && a == anchors.last ? "Finished the pitch deck tonight. Big relief." : nil
-                ))
-            }
+            let ts = start.addingTimeInterval(Double(day) * 86_400)
+            let scores: [SymptomCode: Double] = [
+                .mood: clamp(moodBase + rng.gauss() * 0.12),
+                .sleep: clamp(sleepToday + rng.gauss() * 0.12),
+                .rumination: clamp(ruminationBase + rng.gauss() * 0.12),
+                .anxiety: clamp(anxietyBase + rng.gauss() * 0.12),
+                .energy: clamp(energyBase + rng.gauss() * 0.12),
+                .social: clamp(socialBase + rng.gauss() * 0.12),
+                .concentration: clamp(concentrationBase + rng.gauss() * 0.12),
+                .phq9q9: clamp(selfWorthBase + rng.gauss() * 0.12),
+            ]
+            let lifeEvent: LifeEventTag? = {
+                switch day {
+                case 10: return .work
+                case 18: return .work
+                default: return nil
+                }
+            }()
+            let journal: String? = day == 18
+                ? "Finished the pitch tonight. Big relief. Went to bed earlier than usual."
+                : nil
+            out.append(CheckIn(
+                id: UUID(uuidString: seededUUID(day: day))!,
+                timestamp: ts,
+                scores: scores,
+                lifeEvent: lifeEvent,
+                journal: journal
+            ))
         }
         return out
     }
 
     private static func sleepCurve(_ day: Int) -> Double {
-        let series: [Double] = [7, 6.5, 6, 5, 4.5, 4, 4.5, 6, 6.5, 7, 7, 7, 6.5, 6.5]
+        // 28-day arc: baseline → gradual deterioration → crash → pitch recovery → rebuild.
+        //              W1 stable       W2 decline     W3 crash+pitch   W4 recovery
+        let series: [Double] = [
+            7.0, 7.0, 7.0, 6.8, 6.8, 6.6, 6.5,         // W1 (D0-6)  stable
+            6.3, 6.0, 5.7, 5.3, 5.0, 4.6, 4.4,         // W2 (D7-13) decline
+            4.2, 4.0, 4.0, 4.1, 5.0, 5.8, 6.2,         // W3 (D14-20) crash, pitch D18, recovery begins
+            6.5, 6.7, 6.8, 6.9, 7.0, 7.0, 7.0,         // W4 (D21-27) rebuild
+        ]
         let d = max(0, min(series.count - 1, day))
         return series[d]
     }
 
     private static func clamp(_ v: Double) -> Double { max(0, min(10, v)) }
 
-    /// Deterministic UUID per (day, anchor) so regenerate() produces byte-stable output.
-    private static func seededUUID(day: Int, anchor: TimeInterval) -> String {
-        let anchorBucket: Int
-        switch anchor {
-        case 0: anchorBucket = 1
-        case 6 * 3600: anchorBucket = 2
-        default: anchorBucket = 3
-        }
-        return String(
-            format: "00000000-0000-4000-8000-%012d",
-            day * 100 + anchorBucket
-        )
+    /// Deterministic UUID per day so regenerate() produces byte-stable output.
+    private static func seededUUID(day: Int) -> String {
+        String(format: "00000000-0000-4000-8000-%012d", day * 100 + 1)
     }
 }
 

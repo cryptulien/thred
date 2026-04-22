@@ -24,16 +24,18 @@ final class DemoSeedTests: XCTestCase {
         XCTAssertGreaterThan(data.count, 100)
     }
 
-    func test_seedHas42CheckInsOver14Days() throws {
+    static let demoWindow = 28 // days; 1 check-in per day at 20:00
+
+    func test_seedHasOneCheckInPerDayOverWindow() throws {
         let checkIns = try DemoSeed.load()
-        XCTAssertEqual(checkIns.count, 14 * 3)
+        XCTAssertEqual(checkIns.count, Self.demoWindow)
         let calendar = Calendar(identifier: .gregorian)
         let days = Set(checkIns.map { calendar.startOfDay(for: $0.timestamp) })
-        XCTAssertEqual(days.count, 14)
+        XCTAssertEqual(days.count, Self.demoWindow)
     }
 
-    /// Builds the 42-point × 6-symptom matrix used by the MVP demo flow
-    /// (3 check-ins/day × 14 days).
+    /// Builds a `demoWindow`-row × n-symptom matrix used by the MVP demo flow
+    /// (1 check-in per day at 20:00).
     private func demoMatrix(_ checkIns: [CheckIn], symptoms: [SymptomCode]) -> [[Double]] {
         let ordered = checkIns.sorted { $0.timestamp < $1.timestamp }
         return ordered.map { check in
@@ -45,7 +47,7 @@ final class DemoSeedTests: XCTestCase {
         let checkIns = try DemoSeed.load()
         let symptoms: [SymptomCode] = [.mood, .sleep, .rumination, .anxiety, .energy, .social]
         let x = demoMatrix(checkIns, symptoms: symptoms)
-        XCTAssertEqual(x.count, 42, "expected 42 rows (3/day × 14 days)")
+        XCTAssertEqual(x.count, Self.demoWindow)
         let result = MLVar.estimate(x)
         let strength = Centrality.strength(result.contemporaneous)
         let hub = strength.indices.max(by: { strength[$0] < strength[$1] })!

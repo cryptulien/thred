@@ -14,29 +14,16 @@ struct OnboardingView: View {
         }
     }
 
-    struct Schedule {
-        var morning: Date
-        var afternoon: Date
-        var evening: Date
-
-        static let `default`: Schedule = {
-            let calendar = Calendar.current
-            let today = Date()
-            return Schedule(
-                morning: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: today)!,
-                afternoon: calendar.date(bySettingHour: 14, minute: 0, second: 0, of: today)!,
-                evening: calendar.date(bySettingHour: 20, minute: 0, second: 0, of: today)!
-            )
-        }()
-    }
+    static let defaultCheckInHour = 20
+    static let defaultCheckInTime: Date = {
+        Calendar.current.date(bySettingHour: defaultCheckInHour, minute: 0, second: 0, of: Date()) ?? Date()
+    }()
 
     var onComplete: () -> Void
 
     @State private var pageIndex: Int = 0
     @AppStorage("onboarding.focus") private var focusRaw: String = Focus.both.rawValue
-    @AppStorage("onboarding.scheduleMorning") private var scheduleMorningSeconds: Double = Schedule.default.morning.timeIntervalSince1970
-    @AppStorage("onboarding.scheduleAfternoon") private var scheduleAfternoonSeconds: Double = Schedule.default.afternoon.timeIntervalSince1970
-    @AppStorage("onboarding.scheduleEvening") private var scheduleEveningSeconds: Double = Schedule.default.evening.timeIntervalSince1970
+    @AppStorage("onboarding.dailyCheckInTimeSeconds") private var dailyCheckInTimeSeconds: Double = OnboardingView.defaultCheckInTime.timeIntervalSince1970
 
     var body: some View {
         TabView(selection: $pageIndex) {
@@ -103,39 +90,31 @@ struct OnboardingView: View {
         OnboardingPage(
             eyebrow: "STEP 2 OF 3",
             title: "When should we ask?",
-            message: "Three quiet prompts. You can change these later.",
+            message: "One quiet prompt, once a day. A check-in takes under two minutes. You can change this later.",
             primaryLabel: "Continue",
             onPrimary: { advance() }
         ) {
-            VStack(spacing: Tokens.Spacing.md) {
-                scheduleRow(label: "Morning", seconds: $scheduleMorningSeconds)
-                scheduleRow(label: "Afternoon", seconds: $scheduleAfternoonSeconds)
-                scheduleRow(label: "Evening", seconds: $scheduleEveningSeconds)
+            HStack {
+                Text("Daily check-in")
+                    .font(.thredBody())
+                    .foregroundStyle(Color.thredPrimaryText)
+                Spacer()
+                DatePicker(
+                    "",
+                    selection: Binding(
+                        get: { Date(timeIntervalSince1970: dailyCheckInTimeSeconds) },
+                        set: { dailyCheckInTimeSeconds = $0.timeIntervalSince1970 }
+                    ),
+                    displayedComponents: .hourAndMinute
+                )
+                .labelsHidden()
             }
-        }
-    }
-
-    private func scheduleRow(label: String, seconds: Binding<Double>) -> some View {
-        HStack {
-            Text(label)
-                .font(.thredBody())
-                .foregroundStyle(Color.thredPrimaryText)
-            Spacer()
-            DatePicker(
-                "",
-                selection: Binding(
-                    get: { Date(timeIntervalSince1970: seconds.wrappedValue) },
-                    set: { seconds.wrappedValue = $0.timeIntervalSince1970 }
-                ),
-                displayedComponents: .hourAndMinute
+            .padding(Tokens.Spacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: Tokens.Radius.card)
+                    .strokeBorder(Color.thredRule, lineWidth: 1)
             )
-            .labelsHidden()
         }
-        .padding(Tokens.Spacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.card)
-                .strokeBorder(Color.thredRule, lineWidth: 1)
-        )
     }
 
     private var permissionsNotice: some View {

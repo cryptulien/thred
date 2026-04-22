@@ -4,7 +4,7 @@
 
 ## Design principles (why this catalogue looks this way)
 
-- **Short but non-degenerate recall window.** EMA items classically ask "right now" — but Thrēd's cadence is **2–3 check-ins per week**, not 3/day. So the recall window is `"since your last check-in"`, i.e. 1–3 days. Items that don't travel well over that window (e.g. "right this moment") have been rephrased.
+- **Short but non-degenerate recall window.** EMA items classically ask "right now" — but Thrēd's cadence is **one check-in per day** at a user-chosen anchor time (default 20:00). Recall window is `"since your last check-in"`, i.e. roughly 24 hours. Items that don't travel well over that window (e.g. "right this moment") have been rephrased.
 - **No diagnosis language in the patient-facing text.** The app never says "depression symptom". It asks about the experience. `depressed` the item is spelled `Feeling down, depressed, or hopeless` because that is PHQ-9 verbatim; the user sees the question, not the taxonomy.
 - **Direction declared, not inferred.** Every item carries a `direction`: whether a higher slider value means a worse state (e.g. anxiety) or a better one (e.g. mood). `mlVAR` uses this to build interpretable partial correlations.
 - **Clinical sources cited.** Each item is either verbatim from PHQ-9 / GAD-7, rephrased from those scales to suit EMA pacing, or drawn from the published EMA literature (Myin-Germeys, Wichers, Nolen-Hoeksema). If I had to invent phrasing, I flag it as `custom`.
@@ -60,9 +60,9 @@
 
 ## Item-selection strategy (the Claude loop)
 
-- Each check-in presents **5 items** drawn from the catalogue. Never all 16. Never fewer than 3.
-- `mood` is **always** included — it is our central-node hypothesis and the network's anchor.
-- Of the remaining 4 slots, Claude (via `AdaptiveItemSelector`) picks based on:
+- Each check-in presents **7 items** drawn from the catalogue. Never all 16. Never fewer than 5.
+- `mood` and `sleep` are **always** included — they are the central-node hypothesis and the strongest lag-1 driver.
+- Of the remaining 5 slots, Claude (via `AdaptiveItemSelector`) picks based on:
   1. **Trajectory relevance** — items whose last 3 values spanned > 2 points are re-asked; items that have plateaued can rotate out.
   2. **Coverage** — over a rolling 2-week window, every item in the catalogue should have been asked at least once.
   3. **Cluster balance** — at least one item each from `{core affect, anxiety cluster, sleep, somatic, social}` per check-in, to keep the network estimable.
@@ -76,4 +76,4 @@
 
 ## Changelog
 
-- **2026-04-22** — initial catalogue of 16 items, defined after cadence pivot to 2-3 check-ins per week.
+- **2026-04-22** — initial catalogue of 16 items. Cadence = 1 check-in/day with 7 items presented per check-in (see ADR 0005). MVP `TodayView` asks a fixed seven-item set; adaptive selection via Claude lands in Phase 3B.

@@ -7,12 +7,34 @@ struct TodayView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \CheckInEntity.timestamp, order: .reverse) private var allCheckIns: [CheckInEntity]
 
-    @State private var mood: Double = 5
-    @State private var sleep: Double = 5
-    @State private var rumination: Double = 5
+    /// The seven items presented in a daily check-in for MVP. Claude's adaptive
+    /// selector (Phase 3B) will rotate the optional items; `mood` and `sleep` stay.
+    /// Each item comes from `ItemCatalog` with its full clinical prompt + anchors.
+    private let askedCodes: [SymptomCode] = [
+        .mood,
+        .sleep,
+        .anxiety,
+        .rumination,
+        .energy,
+        .concentration,
+        .phq9q9,  // self-worth
+    ]
+
+    @State private var scores: [SymptomCode: Double] = [:]
     @State private var selectedLifeEvent: LifeEventTag? = nil
     @State private var journal: String = ""
-    @State private var saveError: String? = nil
+    @State private var saveStatus: SaveStatus = .idle
+
+    enum SaveStatus: Equatable {
+        case idle
+        case saved(Date)
+        case error(String)
+    }
+
+    private var alreadyCheckedInToday: Bool {
+        guard let first = todayCheckIns.first else { return false }
+        return Calendar.current.isDateInToday(first.timestamp)
+    }
 
     private var todayCheckIns: [CheckInEntity] {
         let startOfDay = Calendar.current.startOfDay(for: Date())
@@ -24,7 +46,17 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
                     header
-                    symptomSliders
+                    ForEach(askedCodes, id: \.self) { code in
+                        if let item = ItemCatalog.item(for: code) {
+                            ClinicalSlider(
+                                item: item,
+                                value: Binding(
+                                    get: { scores[code] ?? defaultScore(for: item) },
+                                    set: { scores[code] = $0 }
+                                )
+                            )
+                        }
+                    }
                     lifeEventSection
                     journalSection
                     saveButton
@@ -45,17 +77,18 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
             Text(Date().formatted(date: .complete, time: .omitted).uppercased())
                 .thredCaptionChrome()
-            Text("How is this moment?")
+            Text(alreadyCheckedInToday ? "You've checked in today." : "How is this moment?")
                 .font(.thredTitle())
                 .foregroundStyle(Color.thredPrimaryText)
-        }
-    }
-
-    private var symptomSliders: some View {
-        VStack(spacing: Tokens.Spacing.md) {
-            SymptomSlider(title: "Mood",       value: $mood,       low: "Low",       high: "High")
-            SymptomSlider(title: "Sleep",      value: $sleep,      low: "Poor",      high: "Deep")
-            SymptomSlider(title: "Rumination", value: $rumination, low: "Absent",    high: "Constant")
+            if alreadyCheckedInToday {
+                Text("You can revise or add a note below. Saving again records a second entry.")
+                    .font(.thredBody())
+                    .foregroundStyle(Color.thredMute)
+            } else {
+                Text("Takes under two minutes. Nothing leaves this device unless you choose.")
+                    .font(.thredBody())
+                    .foregroundStyle(Color.thredMute)
+            }
         }
     }
 
@@ -101,13 +134,17 @@ struct TodayView: View {
 
     private var saveButton: some View {
         VStack(spacing: Tokens.Spacing.sm) {
-            if let saveError {
-                Text(saveError)
+            if case .error(let message) = saveStatus {
+                Text(message)
                     .font(.thredCaption())
                     .foregroundStyle(Color.thredCoral)
+            } else if case .saved = saveStatus {
+                Text("Saved. Your trends and network have updated.")
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredMute)
             }
             Button(action: save) {
-                Text("Save check-in")
+                Text(alreadyCheckedInToday ? "Save another check-in" : "Save check-in")
                     .font(.thredBody())
                     .frame(maxWidth: .infinity, minHeight: Tokens.Layout.minHitTarget)
             }
@@ -128,10 +165,12 @@ struct TodayView: View {
                     Text(value.timestamp.formatted(date: .omitted, time: .shortened))
                         .font(.thredMono(12))
                         .foregroundStyle(Color.thredMute)
-                    HStack(spacing: Tokens.Spacing.sm) {
-                        ForEach([SymptomCode.mood, .sleep, .rumination], id: \.self) { code in
-                            if let v = value.scores[code] {
-                                scoreChip(label: String(code.rawValue.prefix(3)).uppercased(), value: v)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Tokens.Spacing.sm) {
+                            ForEach(askedCodes, id: \.self) { code in
+                                if let v = value.scores[code] {
+                                    scoreChip(label: ItemCatalog.item(for: code)?.label ?? code.rawValue, value: v)
+                                }
                             }
                         }
                     }
@@ -142,23 +181,48 @@ struct TodayView: View {
 
     private func scoreChip(label: String, value: Double) -> some View {
         VStack(spacing: 0) {
-            Text(String(format: "%.1f", value))
+            Text(String(format: "%.0f", value))
                 .font(.thredMono(14))
                 .foregroundStyle(Color.thredPrimaryText)
-            Text(label)
-                .font(.thredMono(9))
+            Text(label.prefix(6).uppercased())
+                .font(.thredMono(8))
                 .tracking(Tokens.Tracking.caption)
                 .foregroundStyle(Color.thredMute)
         }
-        .frame(minWidth: 36)
+        .frame(minWidth: 40)
+        .padding(.vertical, 4)
+        .padding(.horizontal, 6)
+        .background(Color.thredSurface)
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
     }
 
-    // MARK: — Actions
+    // MARK: — Helpers
+
+    /// Sensible neutral default so the user never starts on "very low" by accident.
+    /// For `higherBetter` items, 5 sits in the middle. For `higherWorse`, start low (2)
+    /// so a silent tap-save doesn't record fake high anxiety.
+    private func defaultScore(for item: ClinicalItem) -> Double {
+        switch item.direction {
+        case .higherIsBetter: 5
+        case .higherIsWorse: 2
+        }
+    }
 
     private func save() {
+        let clamped = scores.mapValues { max(0, min(10, $0)) }
+        // Make sure every asked item has a value — users who didn't touch a slider
+        // still get its neutral default recorded. This prevents sparse rows that
+        // break the Engine estimation.
+        var completeScores: [SymptomCode: Double] = [:]
+        for code in askedCodes {
+            if let item = ItemCatalog.item(for: code) {
+                completeScores[code] = clamped[code] ?? defaultScore(for: item)
+            }
+        }
+
         let check = CheckIn(
             timestamp: Date(),
-            scores: [.mood: mood, .sleep: sleep, .rumination: rumination],
+            scores: completeScores,
             lifeEvent: selectedLifeEvent,
             journal: journal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : journal
         )
@@ -166,13 +230,13 @@ struct TodayView: View {
         context.insert(entity)
         do {
             try context.save()
-            saveError = nil
-            // Reset slider defaults to 5, clear journal.
-            mood = 5; sleep = 5; rumination = 5
+            saveStatus = .saved(Date())
+            // Reset neutral defaults for the next entry.
+            scores = [:]
             selectedLifeEvent = nil
             journal = ""
         } catch {
-            saveError = "Save failed: \(error.localizedDescription)"
+            saveStatus = .error("Save failed: \(error.localizedDescription)")
         }
     }
 
@@ -187,34 +251,38 @@ struct TodayView: View {
     }
 }
 
-/// A minimal slider row with 0–10 scale and left/right anchor labels.
-private struct SymptomSlider: View {
-    let title: String
+// MARK: — Clinical slider row
+
+private struct ClinicalSlider: View {
+    let item: ClinicalItem
     @Binding var value: Double
-    let low: String
-    let high: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-            HStack {
-                Text(title)
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.promptText)
                     .font(.thredBody())
                     .foregroundStyle(Color.thredPrimaryText)
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Tokens.Spacing.md)
                 Text(String(format: "%.0f", value))
-                    .font(.thredMono(16))
+                    .font(.thredMono(18))
                     .foregroundStyle(Color.thredPrimaryText)
                     .accessibilityHidden(true)
             }
             Slider(value: $value, in: 0...10, step: 1)
-                .tint(.thredIndigo)
-                .accessibilityValue(Text("\(Int(value)) out of 10"))
+                .tint(item.direction == .higherIsWorse ? .thredCoral : .thredIndigo)
+                .accessibilityLabel(item.promptText)
+                .accessibilityValue("\(Int(value)) out of 10. Zero means \(item.lowAnchor). Ten means \(item.highAnchor).")
             HStack {
-                Text(low).font(.thredCaption()).foregroundStyle(Color.thredMute)
+                Text(item.lowAnchor).font(.thredCaption()).foregroundStyle(Color.thredMute)
                 Spacer()
-                Text(high).font(.thredCaption()).foregroundStyle(Color.thredMute)
+                Text(item.highAnchor).font(.thredCaption()).foregroundStyle(Color.thredMute)
             }
         }
+        .padding(Tokens.Spacing.md)
+        .background(Color.thredSurface)
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
     }
 }
 
