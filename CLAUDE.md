@@ -214,3 +214,53 @@ If the user asks for these, point them at `PRD.md §10` and this section.
 > Your anxiety and depression aren't a diagnosis. They're a network of symptoms feeding each other. Thrēd shows you yours, on your phone, and nobody else's servers.
 
 Every design choice should defend that sentence.
+
+---
+
+## 12. Commands a future Claude will actually need
+
+All commands assume the repo root as the working directory.
+
+```bash
+# Full test suite (Engine, Crypto, Sanitiser, Persistence, LLM, Fixtures).
+swift test
+
+# Single module:
+swift test --filter ThredEngineTests
+swift test --filter ThredCryptoTests
+swift test --filter ThredSanitiserTests
+
+# Single test:
+swift test --filter ThredEngineTests.LassoRegressionTests/test_lassoRecoversSparseGroundTruth
+
+# Build only (no tests):
+swift build
+
+# iOS-target compile check (confirms the SPM modules work under iOS 17
+# on both arm64 and x86_64 simulator slices):
+xcodebuild -scheme ThredEngine -destination 'generic/platform=iOS Simulator' build
+
+# Regenerate the demo fixture (authoring only, commit the diff):
+THRED_REGENERATE_FIXTURES=1 swift test --filter ThredFixturesTests.DemoSeedTests/test_regenerateFixture_writable
+```
+
+The iOS app shell is a separate target added in Xcode (see `docs/HANDOFF-MORNING.md`). It consumes this SPM package as a **local** dependency.
+
+## 13. Repo state as of 2026-04-22 morning
+
+The SPM workspace at the repo root has six library targets:
+
+| Target | Role | Depends on |
+|---|---|---|
+| `ThredSanitiser` | PII strip before any LLM call | — |
+| `ThredCrypto` | Keychain vault + AES-GCM share envelopes + QR payload | — |
+| `ThredPersistence` | Pure Codable domain models | — |
+| `ThredEngine` | mlVAR (lasso + BIC), centrality, bridges | — (Foundation only) |
+| `ThredLLM` | Claude client, sanitiser pipeline, prompts | `ThredSanitiser`, `ThredPersistence` |
+| `ThredFixtures` | Deterministic 14-day demo seed | `ThredPersistence` |
+
+No SwiftData models yet — they live in the iOS app target (to be added in the morning handoff) and project from `ThredPersistence.CheckIn` et al. via a `SwiftDataMapping` file.
+
+Full implementation plan used for the overnight build: `docs/superpowers/plans/2026-04-22-thred-foundation.md`.
+Decision log: `docs/decisions/0001` … `0004`.
+
