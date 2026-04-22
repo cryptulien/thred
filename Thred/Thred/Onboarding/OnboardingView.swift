@@ -25,6 +25,8 @@ struct OnboardingView: View {
     @AppStorage("onboarding.focus") private var focusRaw: String = Focus.both.rawValue
     @AppStorage("onboarding.dailyCheckInTimeSeconds") private var dailyCheckInTimeSeconds: Double = OnboardingView.defaultCheckInTime.timeIntervalSince1970
 
+    private let totalPages = 6
+
     var body: some View {
         TabView(selection: $pageIndex) {
             intro.tag(0)
@@ -34,28 +36,57 @@ struct OnboardingView: View {
             aiDisclosure.tag(4)
             readyToBegin.tag(5)
         }
-        .tabViewStyle(.page(indexDisplayMode: .always))
-        .indexViewStyle(.page(backgroundDisplayMode: .always))
-        .background(Color.thredBackground.ignoresSafeArea())
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea()
     }
 
-    // MARK: — Pages
+    // MARK: — Page 01 — Dark, welcoming, serif headline, numbered guarantees
 
     private var intro: some View {
-        OnboardingPage(
+        DarkOnboardingChrome(
+            pageIndex: 0,
+            totalPages: totalPages,
             eyebrow: "WELCOME",
+            eyebrowTint: .thredCoral,
             title: "Thrēd learns the pattern of your symptoms.",
-            message: "Three short check-ins per day, for fourteen days. Then your personal network appears — on this device, and nowhere else.",
-            primaryLabel: "Continue",
-            onPrimary: { advance() }
-        )
+            subtitle: "One quiet check-in a day for four weeks. Your first personal network appears on day 28 — the loops and bridges that hold your anxiety or depression in place.",
+            primaryLabel: "Begin — 3 minutes",
+            primaryStyle: .coral,
+            secondaryLabel: "I already have an account",
+            onPrimary: { advance() },
+            onSecondary: { advance() }
+        ) {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.md) {
+                Rectangle()
+                    .fill(Color.white.opacity(0.15))
+                    .frame(height: 1)
+                numberedRow("01", "Everything stays on your phone.")
+                numberedRow("02", "No account. No email. No analytics.")
+                numberedRow("03", "Open source. AGPLv3.")
+            }
+        }
     }
+
+    private func numberedRow(_ number: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text(number)
+                .font(.thredMono(11))
+                .foregroundStyle(Color.white.opacity(0.45))
+            Text(text)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.white.opacity(0.88))
+        }
+    }
+
+    // MARK: — Page 02 — Focus
 
     private var focusChoice: some View {
         OnboardingPage(
-            eyebrow: "STEP 1 OF 3",
+            pageIndex: 1,
+            totalPages: totalPages,
+            eyebrow: "STEP 1 OF 4",
             title: "What do you want to track?",
-            message: "This changes which standardised items we include in your check-ins.",
+            subtitle: "This changes which standardised items we include in your check-ins.",
             primaryLabel: "Continue",
             onPrimary: { advance() }
         ) {
@@ -66,7 +97,7 @@ struct OnboardingView: View {
                     } label: {
                         HStack {
                             Text(focus.label)
-                                .font(.thredBodyLarge())
+                                .font(.thredBody())
                                 .foregroundStyle(Color.thredPrimaryText)
                             Spacer()
                             if focusRaw == focus.rawValue {
@@ -77,8 +108,8 @@ struct OnboardingView: View {
                         .padding(Tokens.Spacing.md)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
-                            RoundedRectangle(cornerRadius: Tokens.Radius.card)
-                                .strokeBorder(Color.thredRule, lineWidth: 1)
+                            Rectangle()
+                                .stroke(focusRaw == focus.rawValue ? Color.thredCoral : Color.thredRule, lineWidth: 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -87,11 +118,15 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: — Page 03 — Single daily anchor
+
     private var scheduleChoice: some View {
         OnboardingPage(
-            eyebrow: "STEP 2 OF 3",
+            pageIndex: 2,
+            totalPages: totalPages,
+            eyebrow: "STEP 2 OF 4",
             title: "When should we ask?",
-            message: "One quiet prompt, once a day. A check-in takes under two minutes. You can change this later.",
+            subtitle: "One quiet prompt, once a day. A check-in takes under two minutes. You can change this later.",
             primaryLabel: "Continue",
             onPrimary: { advance() }
         ) {
@@ -111,101 +146,250 @@ struct OnboardingView: View {
                 .labelsHidden()
             }
             .padding(Tokens.Spacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: Tokens.Radius.card)
-                    .strokeBorder(Color.thredRule, lineWidth: 1)
+            .overlay(
+                Rectangle().stroke(Color.thredRule, lineWidth: 1)
             )
         }
     }
 
+    // MARK: — Page 04 — Permissions
+
     private var permissionsNotice: some View {
         OnboardingPage(
-            eyebrow: "STEP 3 OF 3",
+            pageIndex: 3,
+            totalPages: totalPages,
+            eyebrow: "STEP 3 OF 4",
             title: "One permission. Nothing else.",
-            message: "We'll ask for notifications — so we can prompt you at your chosen times. Nothing else leaves this device.\n\nNo Health data, no location, no contacts, no analytics. Zero server storage.",
+            subtitle: "We'll ask for notifications — so we can prompt you at your chosen time. Nothing else leaves this device.\n\nNo Health data, no location, no contacts, no analytics. Zero server storage.",
             primaryLabel: "Continue",
             onPrimary: { advance() }
         )
     }
 
+    // MARK: — Page 05 — AI disclosure (AUP compliance)
+
     private var aiDisclosure: some View {
         OnboardingPage(
-            eyebrow: "BEFORE YOU BEGIN",
+            pageIndex: 4,
+            totalPages: totalPages,
+            eyebrow: "STEP 4 OF 4 · AI DISCLOSURE",
             title: "Claude helps here.",
-            message: "Thrēd uses Claude AI to read your data and help you and your psychiatrist make sense of it. Every piece of AI-generated content is reviewed by you and your clinician before any clinical decision — Thrēd never acts on its own.\n\nClaude is used for: which items to ask at each check-in · the one-paragraph network interpretation · the clinical summary your psychiatrist reads · triage of entries that mention self-harm · extracting events and triggers from your journal.\n\nBefore anything leaves this device, names, places, phone numbers and emails are stripped on-device. Anthropic does not train models on your data.\n\nIf you'd rather not use Claude, skip the API key in Settings. The app works fully with deterministic fallbacks.",
+            subtitle: "Thrēd uses Claude AI to read your data and help you and your psychiatrist make sense of it. Every piece of AI-generated content is reviewed by you and your clinician before any clinical decision — Thrēd never acts on its own.\n\nBefore anything leaves this device, names, places, phone numbers and emails are stripped on-device. Anthropic does not train models on your data.\n\nIf you'd rather not use Claude, skip the API key in Settings. The app works fully with deterministic fallbacks.",
             primaryLabel: "I understand",
             onPrimary: { advance() }
         )
     }
 
+    // MARK: — Page 06 — Ready
+
     private var readyToBegin: some View {
         OnboardingPage(
+            pageIndex: 5,
+            totalPages: totalPages,
             eyebrow: "READY",
-            title: "In fourteen days, your personal network will appear.",
-            message: "Until then, three short check-ins per day.",
+            title: "In four weeks, your personal network will appear.",
+            subtitle: "Until then, one short check-in per day.",
             primaryLabel: "Begin your first check-in",
             onPrimary: { onComplete() }
         )
     }
 
     private func advance() {
-        withAnimation { pageIndex = min(pageIndex + 1, 5) }
+        withAnimation { pageIndex = min(pageIndex + 1, totalPages - 1) }
     }
 }
 
+// MARK: — Dark onboarding chrome (page 01)
+
+private struct DarkOnboardingChrome<Extra: View>: View {
+    enum PrimaryStyle { case coral, paper }
+
+    let pageIndex: Int
+    let totalPages: Int
+    let eyebrow: String
+    let eyebrowTint: Color
+    let title: String
+    let subtitle: String
+    let primaryLabel: String
+    let primaryStyle: PrimaryStyle
+    let secondaryLabel: String?
+    let onPrimary: () -> Void
+    let onSecondary: (() -> Void)?
+    @ViewBuilder let extra: () -> Extra
+
+    init(
+        pageIndex: Int,
+        totalPages: Int,
+        eyebrow: String,
+        eyebrowTint: Color,
+        title: String,
+        subtitle: String,
+        primaryLabel: String,
+        primaryStyle: PrimaryStyle,
+        secondaryLabel: String?,
+        onPrimary: @escaping () -> Void,
+        onSecondary: (() -> Void)?,
+        @ViewBuilder extra: @escaping () -> Extra = { EmptyView() }
+    ) {
+        self.pageIndex = pageIndex
+        self.totalPages = totalPages
+        self.eyebrow = eyebrow
+        self.eyebrowTint = eyebrowTint
+        self.title = title
+        self.subtitle = subtitle
+        self.primaryLabel = primaryLabel
+        self.primaryStyle = primaryStyle
+        self.secondaryLabel = secondaryLabel
+        self.onPrimary = onPrimary
+        self.onSecondary = onSecondary
+        self.extra = extra
+    }
+
+    var body: some View {
+        ZStack {
+            Color.thredInk.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                Spacer().frame(height: 56)
+                Text(eyebrow)
+                    .font(.thredMono(10))
+                    .tracking(1.4)
+                    .foregroundStyle(eyebrowTint)
+                    .padding(.bottom, 18)
+                Text(title)
+                    .font(.system(size: 40, weight: .regular, design: .serif))
+                    .foregroundStyle(Color(thredHex: "#EFECE3"))
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(subtitle)
+                    .font(.system(size: 15.5))
+                    .foregroundStyle(Color(thredHex: "#EFECE3").opacity(0.7))
+                    .padding(.top, 24)
+                    .fixedSize(horizontal: false, vertical: true)
+                extra()
+                    .padding(.top, 40)
+                Spacer()
+                VStack(spacing: 12) {
+                    Button(action: onPrimary) {
+                        Text(primaryLabel)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                    }
+                    .background(primaryStyle == .coral ? Color.thredCoral : Color.thredPaper)
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    if let secondaryLabel, let onSecondary {
+                        Button(action: onSecondary) {
+                            Text(secondaryLabel)
+                                .font(.system(size: 14))
+                                .foregroundStyle(Color(thredHex: "#EFECE3"))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3)
+                                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 96)
+            .padding(.bottom, 36)
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            ThredWordmark(size: 16, color: Color(thredHex: "#EFECE3"))
+            Spacer()
+            Text(String(format: "%02d / %02d", pageIndex + 1, totalPages))
+                .font(.thredMono(10))
+                .tracking(1.4)
+                .foregroundStyle(Color.white.opacity(0.5))
+        }
+    }
+}
+
+// MARK: — Light onboarding page (pages 02–06)
+
 private struct OnboardingPage<Extra: View>: View {
+    let pageIndex: Int
+    let totalPages: Int
     let eyebrow: String
     let title: String
-    let message: String
+    let subtitle: String
     let primaryLabel: String
     let onPrimary: () -> Void
     @ViewBuilder let extra: () -> Extra
 
     init(
+        pageIndex: Int,
+        totalPages: Int,
         eyebrow: String,
         title: String,
-        message: String,
+        subtitle: String,
         primaryLabel: String,
         onPrimary: @escaping () -> Void,
         @ViewBuilder extra: @escaping () -> Extra = { EmptyView() }
     ) {
+        self.pageIndex = pageIndex
+        self.totalPages = totalPages
         self.eyebrow = eyebrow
         self.title = title
-        self.message = message
+        self.subtitle = subtitle
         self.primaryLabel = primaryLabel
         self.onPrimary = onPrimary
         self.extra = extra
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
-            Text(eyebrow).thredCaptionChrome()
-            Text(title)
-                .font(.thredDisplay())
-                .foregroundStyle(Color.thredPrimaryText)
-                .minimumScaleFactor(0.7)
-            Text(message)
-                .font(.thredBodyLarge())
-                .foregroundStyle(Color.thredMute)
-                .fixedSize(horizontal: false, vertical: true)
-
-            extra()
-
-            Spacer()
-
-            Button(action: onPrimary) {
-                Text(primaryLabel)
-                    .font(.thredBody())
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Layout.minHitTarget)
+        ZStack {
+            Color.thredBackground.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                Spacer().frame(height: 48)
+                Text(eyebrow)
+                    .font(.thredMono(10))
+                    .tracking(1.4)
+                    .foregroundStyle(Color.thredMute)
+                    .padding(.bottom, 14)
+                Text(title)
+                    .font(.system(size: 32, weight: .regular, design: .serif))
+                    .foregroundStyle(Color.thredPrimaryText)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(subtitle)
+                    .font(.system(size: 15.5))
+                    .foregroundStyle(Color.thredMute)
+                    .padding(.top, 16)
+                    .fixedSize(horizontal: false, vertical: true)
+                extra()
+                    .padding(.top, 32)
+                Spacer()
+                Button(action: onPrimary) {
+                    Text(primaryLabel)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .background(Color.thredInk)
+                .clipShape(RoundedRectangle(cornerRadius: 3))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.thredIndigo)
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+            .padding(.horizontal, 28)
+            .padding(.top, 72)
+            .padding(.bottom, 36)
         }
-        .padding(Tokens.Spacing.lg)
-        .padding(.bottom, Tokens.Spacing.xl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var header: some View {
+        HStack {
+            ThredWordmark(size: 15, color: .thredPrimaryText)
+            Spacer()
+            Text(String(format: "%02d / %02d", pageIndex + 1, totalPages))
+                .font(.thredMono(10))
+                .tracking(1.4)
+                .foregroundStyle(Color.thredMute)
+        }
     }
 }
 

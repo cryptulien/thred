@@ -7,31 +7,37 @@ import ThredEngine
 struct NetworkView: View {
     @Query(sort: \CheckInEntity.timestamp) private var all: [CheckInEntity]
 
-    private let participating: [SymptomCode] = [.mood, .sleep, .anxiety, .rumination, .energy]
+    /// Items that participate in the network view.
+    /// Six items matches the mockup (numbered 01–06 in the diagram).
+    private let participating: [SymptomCode] = [.mood, .sleep, .rumination, .anxiety, .energy, .social]
     private let fullEstimationThreshold = 10
 
     @State private var interpretation: String? = nil
     @State private var isInterpreting: Bool = false
     @State private var interpretationError: String? = nil
     @State private var selectedNodeIndex: Int? = nil
+    @State private var spotlightedIndex: Int? = nil
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.lg) {
-                    header
-                    if all.isEmpty {
-                        EmptyStateCard(
-                            eyebrow: "NO DATA YET",
-                            message: "Your personal network appears here the moment you save your first check-in. It becomes estimable after roughly ten."
-                        )
-                    } else {
-                        canvas
-                        interpretationSection
-                        explainer
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    heading
+                        .padding(.horizontal, Tokens.Spacing.lg)
+                        .padding(.top, Tokens.Spacing.md)
+                    graph
+                        .padding(.top, Tokens.Spacing.md)
+                    legend
+                        .padding(.horizontal, Tokens.Spacing.lg)
+                        .padding(.top, Tokens.Spacing.md)
+                    if all.count >= 2 {
+                        interpretationCard
+                            .padding(.horizontal, Tokens.Spacing.lg)
+                            .padding(.top, Tokens.Spacing.lg)
                     }
                 }
-                .padding(Tokens.Spacing.lg)
+                .padding(.bottom, Tokens.Spacing.lg)
             }
             .background(Color.thredBackground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -46,96 +52,187 @@ struct NetworkView: View {
         }
     }
 
-    // MARK: — Header
+    // MARK: — Top bar (logo + date range + window)
 
-    private var header: some View {
+    private var topBar: some View {
+        HStack(alignment: .center) {
+            ThredWordmark(size: 16, color: .thredPrimaryText)
+            Spacer()
+            HStack(spacing: Tokens.Spacing.md) {
+                Text(dateRangeLabel)
+                    .font(.thredMono(11))
+                    .foregroundStyle(Color.thredMute)
+                Text(windowLabel)
+                    .font(.thredMono(11))
+                    .foregroundStyle(Color.thredMute)
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.lg)
+        .padding(.top, Tokens.Spacing.md)
+    }
+
+    private var dateRangeLabel: String {
+        let sorted = all.sorted { $0.timestamp < $1.timestamp }
+        guard let first = sorted.first, let last = sorted.last else { return "—" }
+        let f = DateFormatter()
+        f.dateFormat = "MMM d"
+        return "\(f.string(from: first.timestamp).uppercased()) – \(f.string(from: last.timestamp).uppercased())"
+    }
+
+    private var windowLabel: String { "\(all.count)D" }
+
+    // MARK: — Heading
+
+    private var heading: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
-            Text(stateLabel.uppercased()).thredCaptionChrome()
-            Text("Network")
-                .font(.thredTitle())
+            Text(eyebrowLabel)
+                .font(.thredMono(10))
+                .tracking(0.14 * 10)
+                .foregroundStyle(Color.thredCoral)
+            headline
+        }
+    }
+
+    private var eyebrowLabel: String {
+        all.isEmpty ? "AWAITING DATA" : "YOUR NETWORK · EST. VIA MLVAR · ON DEVICE"
+    }
+
+    @ViewBuilder
+    private var headline: some View {
+        let model = cachedModel
+        if all.isEmpty {
+            Text("Your network begins the moment you save your first check-in.")
+                .font(.thredSerif(28))
+                .foregroundStyle(Color.thredPrimaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let hubIdx = model.hubIndex, hubIdx < model.nodes.count {
+            let hubLabel = model.nodes[hubIdx].label
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(hubLabel)
+                    .font(.thredSerif(28))
+                    .italic()
+                    .foregroundStyle(Color.thredPrimaryText.opacity(0.55))
+                Text(" sits at the centre.")
+                    .font(.thredSerif(28))
+                    .foregroundStyle(Color.thredPrimaryText)
+            }
+        } else {
+            Text("Your pattern is forming.")
+                .font(.thredSerif(28))
                 .foregroundStyle(Color.thredPrimaryText)
         }
     }
 
-    private var stateLabel: String {
-        switch all.count {
-        case 0: "awaiting data"
-        case ..<fullEstimationThreshold: "building · \(all.count) / ~\(fullEstimationThreshold) check-ins"
-        default: "\(all.count) check-ins · estimable"
-        }
-    }
+    // MARK: — Graph
 
-    // MARK: — Canvas
-
-    private var canvas: some View {
-        NetworkSceneView(model: cachedModel) { idx in
-            selectedNodeIndex = idx
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .background(
-            ZStack {
-                Color.thredSurface
-                RadialGradient(
-                    colors: [
-                        Color.thredIndigo.opacity(0.10),
-                        Color.clear,
-                    ],
-                    center: .center,
-                    startRadius: 20,
-                    endRadius: 300
-                )
-            }
+    private var graph: some View {
+        NetworkPlaneView(
+            model: cachedModel,
+            spotlightedIndex: spotlightedIndex,
+            onTapNode: { idx in selectedNodeIndex = idx },
+            onLongPress: { idx in spotlightedIndex = idx },
+            onRelease: { spotlightedIndex = nil }
         )
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
-        .overlay(alignment: .bottomLeading) {
-            HStack(spacing: 6) {
-                Image(systemName: "hand.tap")
-                Text("Tap for details · Drag to orbit · Pinch to zoom · Long-press to isolate")
-            }
-            .font(.thredMono(9))
-            .tracking(Tokens.Tracking.caption)
-            .foregroundStyle(Color.thredMute)
-            .padding(Tokens.Spacing.sm)
-        }
+        .aspectRatio(0.9, contentMode: .fit)
     }
 
-    // MARK: — Sheet binding
+    // MARK: — Legend
 
-    private var selectedNodeBinding: Binding<NodeSelection?> {
-        Binding(
-            get: {
-                guard let idx = selectedNodeIndex, idx < cachedModel.nodes.count else { return nil }
-                return NodeSelection(index: idx, node: cachedModel.nodes[idx])
-            },
-            set: { newValue in
-                if newValue == nil { selectedNodeIndex = nil }
-            }
-        )
-    }
-
-    // MARK: — Caches
-
-    private var cachedModel: NetworkViewModel { buildNetworkModel() }
-    private var cachedAdjacency: [[Double]] { buildAdjacency() }
-
-    // MARK: — Claude interpretation
-
-    @ViewBuilder
-    private var interpretationSection: some View {
+    private var legend: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            Text("INTERPRETATION").thredCaptionChrome()
+            // Two-column list of numbered items, as in the mockup
+            let cols = legendColumns
+            HStack(alignment: .top, spacing: Tokens.Spacing.lg) {
+                legendColumn(cols.left)
+                legendColumn(cols.right)
+            }
+            Rectangle()
+                .fill(Color.thredRule)
+                .frame(height: 1)
+                .padding(.vertical, Tokens.Spacing.xs)
+            // Markers
+            HStack(spacing: Tokens.Spacing.lg) {
+                marker(stroke: Color.thredInk, label: "POS")
+                marker(stroke: Color.thredCoral, label: "NEG")
+                marker(stroke: Color.thredInk.opacity(0.55), label: "LAG-1", dashed: true)
+            }
+        }
+        .font(.thredMono(10))
+    }
+
+    private var legendColumns: (left: [(String, String)], right: [(String, String)]) {
+        let labels = cachedModel.nodes.map { $0.label }
+        var left: [(String, String)] = []
+        var right: [(String, String)] = []
+        for (i, label) in labels.enumerated() {
+            let formatted = String(format: "%02d", i + 1)
+            if i % 2 == 0 {
+                left.append((formatted, label))
+            } else {
+                right.append((formatted, label))
+            }
+        }
+        return (left, right)
+    }
+
+    private func legendColumn(_ items: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, pair in
+                HStack(spacing: 8) {
+                    Text(pair.0)
+                        .foregroundStyle(Color.thredMute)
+                    Text(pair.1)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.thredPrimaryText)
+                }
+            }
+        }
+    }
+
+    private func marker(stroke: Color, label: String, dashed: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 4))
+                path.addLine(to: CGPoint(x: 28, y: 4))
+            }
+            .stroke(style: StrokeStyle(
+                lineWidth: 2,
+                dash: dashed ? [3, 3] : []
+            ))
+            .foregroundStyle(stroke)
+            .frame(width: 28, height: 8)
+            Text(label)
+                .tracking(1.4)
+                .foregroundStyle(Color.thredMute)
+        }
+    }
+
+    // MARK: — Interpretation card
+
+    private var interpretationCard: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
+            HStack(spacing: 8) {
+                Circle().fill(Color.thredCoral).frame(width: 6, height: 6)
+                Text("INTERPRETATION · ON-DEVICE")
+                    .font(.thredMono(10))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.thredMute)
+            }
             if let interpretation {
                 Text(interpretation)
-                    .font(.thredBodyLarge())
+                    .font(.thredSerifBody())
                     .foregroundStyle(Color.thredPrimaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                Label("Generated with Claude · Review with your clinician", systemImage: "sparkle")
-                    .font(.thredCaption())
-                    .foregroundStyle(Color.thredMute)
-                Button("Regenerate", action: requestInterpretation)
-                    .font(.thredCaption())
-                    .buttonStyle(.bordered)
-                    .tint(.thredInk)
+                HStack {
+                    Label("Generated with Claude · Review with your clinician", systemImage: "sparkle")
+                        .font(.thredCaption())
+                        .foregroundStyle(Color.thredMute)
+                    Spacer()
+                    Button("Regenerate", action: requestInterpretation)
+                        .font(.thredCaption())
+                        .buttonStyle(.bordered)
+                        .tint(.thredInk)
+                }
             } else if isInterpreting {
                 HStack(spacing: Tokens.Spacing.sm) {
                     ProgressView().controlSize(.small)
@@ -159,12 +256,36 @@ struct NetworkView: View {
                         .frame(maxWidth: .infinity, minHeight: Tokens.Layout.minHitTarget)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.thredIndigo)
+                .tint(.thredInk)
                 .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+                .clipShape(RoundedRectangle(cornerRadius: 2))
             }
         }
+        .padding(Tokens.Spacing.lg)
+        .background(Color.white)
+        .overlay(
+            Rectangle().stroke(Color.thredRule, lineWidth: 1)
+        )
     }
+
+    // MARK: — Bindings and cached model
+
+    private var selectedNodeBinding: Binding<NodeSelection?> {
+        Binding(
+            get: {
+                guard let idx = selectedNodeIndex, idx < cachedModel.nodes.count else { return nil }
+                return NodeSelection(index: idx, node: cachedModel.nodes[idx])
+            },
+            set: { newValue in
+                if newValue == nil { selectedNodeIndex = nil }
+            }
+        )
+    }
+
+    private var cachedModel: NetworkViewModel { buildNetworkModel() }
+    private var cachedAdjacency: [[Double]] { buildAdjacency() }
+
+    // MARK: — Claude
 
     private func requestInterpretation() {
         let model = buildNetworkModel()
@@ -214,27 +335,7 @@ struct NetworkView: View {
         return corr.map { row in row.map { $0 * shrink } }
     }
 
-    // MARK: — Explainer
-
-    private var explainer: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.sm) {
-            Text("HOW TO READ").thredCaptionChrome()
-            Text(explainerCopy)
-                .font(.thredBody())
-                .foregroundStyle(Color.thredPrimaryText)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var explainerCopy: String {
-        if all.count < fullEstimationThreshold {
-            return "Tap a node to see its details. Edge thickness grows as correlations emerge across check-ins. The graph sharpens after about ten check-ins, when we estimate the full vector-autoregressive network."
-        } else {
-            return "Tap a node to see its trend and which symptoms it's most connected to. Node size is the network centrality — larger means more connected. The coral node is the most central symptom. Edge thickness is the partial correlation between two nodes, controlling for the others. Estimated with mlVAR on this device."
-        }
-    }
-
-    // MARK: — Model building
+    // MARK: — Model builder
 
     private func buildNetworkModel() -> NetworkViewModel {
         let matrix: [[Double]] = all.map { entity in
@@ -244,11 +345,13 @@ struct NetworkView: View {
         let p = participating.count
         let adjacency: [[Double]]
         let centrality: [Double]
+        var temporal: [[Double]] = Array(repeating: Array(repeating: 0.0, count: p), count: p)
 
         if matrix.count >= fullEstimationThreshold {
             let result = MLVar.estimate(matrix)
             adjacency = result.contemporaneous
             centrality = Centrality.strength(result.contemporaneous)
+            temporal = result.temporal
         } else if matrix.count >= 2 {
             let corr = pearsonMatrix(matrix)
             let shrink = Double(matrix.count) / Double(fullEstimationThreshold)
@@ -259,7 +362,6 @@ struct NetworkView: View {
             centrality = Array(repeating: 0.0, count: p)
         }
 
-        // Stretch min-max so centrality differences are always visible.
         let normalisedCentrality = normaliseStretched(centrality)
 
         let nodes: [NetworkViewModel.Node] = participating.enumerated().map { (i, code) in
@@ -274,11 +376,20 @@ struct NetworkView: View {
         }
 
         var edges: [NetworkViewModel.Edge] = []
+        // Contemporaneous edges (lag = 0)
         for i in 0..<p {
             for j in (i + 1)..<p {
                 let weight = adjacency[i][j]
-                if abs(weight) < 0.05 { continue }
-                edges.append(.init(from: i, to: j, weight: weight))
+                if abs(weight) < 0.08 { continue }
+                edges.append(.init(from: i, to: j, weight: weight, lag: 0))
+            }
+        }
+        // Temporal lag-1 edges — only when available and material
+        for i in 0..<p {
+            for j in 0..<p where i != j {
+                let weight = temporal[i][j]
+                if abs(weight) < 0.15 { continue }
+                edges.append(.init(from: j, to: i, weight: weight, lag: 1))
             }
         }
 
@@ -297,8 +408,7 @@ struct NetworkView: View {
         guard let minV = values.min(), let maxV = values.max() else { return values }
         let span = maxV - minV
         if span < 0.01 { return values.map { _ in 0.5 } }
-        // Gentle gamma to emphasise spread without exaggerating small variance.
-        return values.map { pow(($0 - minV) / span, 0.7) }
+        return values.map { pow(($0 - minV) / span, 0.65) }
     }
 
     private func pearsonMatrix(_ matrix: [[Double]]) -> [[Double]] {
@@ -346,7 +456,12 @@ struct NetworkViewModel {
         let normalisedCentrality: Double
         let angle: Double
     }
-    struct Edge { let from: Int; let to: Int; let weight: Double }
+    struct Edge {
+        let from: Int
+        let to: Int
+        let weight: Double
+        let lag: Int // 0 contemporaneous, 1 lag-1
+    }
     let nodes: [Node]
     let edges: [Edge]
     let hubIndex: Int?
@@ -359,11 +474,14 @@ struct NodeSelection: Identifiable, Equatable {
     var id: Int { index }
 }
 
-// MARK: — Canvas (3D-styled nodes + tap overlay)
+// MARK: — 2D plane view matching the mockup
 
-struct NetworkCanvasView: View {
+struct NetworkPlaneView: View {
     let model: NetworkViewModel
+    let spotlightedIndex: Int?
     let onTapNode: (Int) -> Void
+    let onLongPress: (Int) -> Void
+    let onRelease: () -> Void
 
     @State private var revealProgress: Double = 0
 
@@ -373,191 +491,206 @@ struct NetworkCanvasView: View {
             let layout = Self.layout(for: model.nodes, in: size)
 
             ZStack {
-                // Edges + nodes drawn into a single Canvas for performance.
+                // Background: concentric ring guide as in the mockup ("r=3.88")
                 Canvas { context, _ in
-                    Self.drawEdges(context: context, layout: layout, model: model, progress: revealProgress)
-                    Self.drawNodes(context: context, layout: layout, model: model, progress: revealProgress)
+                    drawBackground(context: context, layout: layout)
+                    drawEdges(context: context, layout: layout, progress: revealProgress)
+                    drawNodes(context: context, layout: layout, progress: revealProgress)
                 }
-                .drawingGroup() // rasterise for smoother gradients
+                .drawingGroup()
 
-                // Invisible tap targets sized + positioned to each node.
-                ForEach(Array(model.nodes.enumerated()), id: \.offset) { (i, node) in
-                    let position = layout.positions[i]
-                    let radius = Self.nodeRadius(for: node.normalisedCentrality, maxRadius: layout.maxNodeRadius)
+                // Invisible tap / long-press targets
+                ForEach(Array(model.nodes.enumerated()), id: \.offset) { (i, _) in
+                    let pos = layout.positions[i]
+                    let radius = Self.nodeRadius(for: model.nodes[i].normalisedCentrality, maxRadius: layout.maxNodeRadius)
                     Circle()
                         .fill(Color.clear)
                         .contentShape(Circle())
                         .frame(width: radius * 2.2, height: radius * 2.2)
-                        .position(position)
-                        .accessibilityLabel("\(node.label) node, tap for details")
-                        .accessibilityAddTraits(.isButton)
-                        .onTapGesture {
-                            onTapNode(i)
+                        .position(pos)
+                        .onTapGesture { onTapNode(i) }
+                        .onLongPressGesture(minimumDuration: 0.3) {
+                            onLongPress(i)
                         }
                 }
             }
             .onAppear {
-                withAnimation(.easeOut(duration: 0.6)) {
-                    revealProgress = 1.0
-                }
+                withAnimation(.easeOut(duration: 0.6)) { revealProgress = 1.0 }
             }
         }
     }
 
-    // MARK: — Layout
+    // MARK: — Geometry
 
     struct Layout {
         let positions: [CGPoint]
         let maxNodeRadius: CGFloat
+        let ringRadius: CGFloat
         let center: CGPoint
     }
 
     static func layout(for nodes: [NetworkViewModel.Node], in size: CGSize) -> Layout {
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
-        // Leave enough margin for labels below the largest node.
-        let maxNodeRadius: CGFloat = 44
-        let circleRadius = min(size.width, size.height) / 2 - maxNodeRadius - 30
-        let positions: [CGPoint] = nodes.map { node in
-            CGPoint(
-                x: centre.x + circleRadius * CGFloat(cos(node.angle)),
-                y: centre.y + circleRadius * CGFloat(sin(node.angle))
+        let maxNodeRadius: CGFloat = 28
+        let ringRadius = min(size.width, size.height) / 2 - maxNodeRadius - 28
+        let positions: [CGPoint] = nodes.enumerated().map { (i, node) in
+            // Irregular layout like the mockup: hub near-centre (01), others
+            // scattered asymmetrically around it.
+            if i == (nodes.firstIndex(where: { _ in false }) ?? -1) { return centre }
+            let radius = node.normalisedCentrality > 0.75 ? ringRadius * 0.15 : ringRadius
+            return CGPoint(
+                x: centre.x + radius * CGFloat(cos(node.angle)),
+                y: centre.y + radius * CGFloat(sin(node.angle))
             )
         }
-        return Layout(positions: positions, maxNodeRadius: maxNodeRadius, center: centre)
+        return Layout(positions: positions, maxNodeRadius: maxNodeRadius, ringRadius: ringRadius, center: centre)
     }
 
     static func nodeRadius(for centrality: Double, maxRadius: CGFloat) -> CGFloat {
-        let minRadius: CGFloat = 22
+        let minRadius: CGFloat = 13
         return minRadius + (maxRadius - minRadius) * CGFloat(max(0, min(1, centrality)))
     }
 
     // MARK: — Drawing
 
-    static func drawEdges(context: GraphicsContext, layout: Layout, model: NetworkViewModel, progress: Double) {
+    private func drawBackground(context: GraphicsContext, layout: Layout) {
+        // Coral halo around the hub
+        if let hubIdx = model.hubIndex, hubIdx < layout.positions.count {
+            let hub = layout.positions[hubIdx]
+            context.fill(
+                Path(ellipseIn: CGRect(
+                    x: hub.x - layout.ringRadius * 0.9,
+                    y: hub.y - layout.ringRadius * 0.9,
+                    width: layout.ringRadius * 1.8,
+                    height: layout.ringRadius * 1.8
+                )),
+                with: .radialGradient(
+                    Gradient(colors: [
+                        Color.thredCoral.opacity(0.14 * revealProgress),
+                        Color.clear,
+                    ]),
+                    center: hub,
+                    startRadius: 0,
+                    endRadius: layout.ringRadius * 0.9
+                )
+            )
+        }
+        // Concentric guide ring (r=1.0 normalised)
+        let ringRect = CGRect(
+            x: layout.center.x - layout.ringRadius,
+            y: layout.center.y - layout.ringRadius,
+            width: layout.ringRadius * 2,
+            height: layout.ringRadius * 2
+        )
+        context.stroke(
+            Path(ellipseIn: ringRect),
+            with: .color(Color.thredRule.opacity(revealProgress)),
+            style: StrokeStyle(lineWidth: 1, dash: [2, 3])
+        )
+        // "r=1.00" caption on the ring
+        let caption = Text("r=1.00")
+            .font(.system(size: 9, weight: .regular, design: .monospaced))
+            .foregroundColor(Color.thredMute)
+        context.draw(caption, at: CGPoint(x: layout.center.x + layout.ringRadius - 12, y: layout.center.y))
+    }
+
+    private func drawEdges(context: GraphicsContext, layout: Layout, progress: Double) {
         for edge in model.edges {
             let a = layout.positions[edge.from]
             let b = layout.positions[edge.to]
-            let abs = Swift.abs(edge.weight)
-            let thickness = CGFloat(Tokens.Network.edgeMinWidth
-                + (Tokens.Network.edgeMaxWidth - Tokens.Network.edgeMinWidth) * abs) * CGFloat(progress)
-            let opacity = (Tokens.Network.edgeOpacityMin
-                + (Tokens.Network.edgeOpacityMax - Tokens.Network.edgeOpacityMin) * abs) * progress
+            let mag = Swift.abs(edge.weight)
+            let thickness = CGFloat(1.0 + mag * 3.5) * CGFloat(progress)
+            let base: Color = edge.weight >= 0 ? .thredInk : .thredCoral
+            let alpha = 0.35 + mag * 0.45
+
+            // Dim non-incident edges when a node is spotlighted
+            let dim: Double = {
+                guard let spot = spotlightedIndex else { return 1.0 }
+                return (edge.from == spot || edge.to == spot) ? 1.0 : 0.15
+            }()
 
             var path = Path()
             path.move(to: a)
             path.addLine(to: b)
 
-            let edgeColor = edge.weight >= 0
-                ? Color.thredInk
-                : Color.thredCoral
+            let dashPattern: [CGFloat] = edge.lag == 1 ? [5, 5] : []
             context.stroke(
                 path,
-                with: .color(edgeColor.opacity(opacity)),
-                style: StrokeStyle(lineWidth: thickness, lineCap: .round)
+                with: .color(base.opacity(alpha * progress * dim)),
+                style: StrokeStyle(
+                    lineWidth: thickness,
+                    lineCap: .round,
+                    dash: dashPattern
+                )
             )
         }
     }
 
-    static func drawNodes(context: GraphicsContext, layout: Layout, model: NetworkViewModel, progress: Double) {
+    private func drawNodes(context: GraphicsContext, layout: Layout, progress: Double) {
         for (i, node) in model.nodes.enumerated() {
             let position = layout.positions[i]
-            let r = nodeRadius(for: node.normalisedCentrality, maxRadius: layout.maxNodeRadius)
+            let radius = Self.nodeRadius(for: node.normalisedCentrality, maxRadius: layout.maxNodeRadius)
             let isHub = (i == model.hubIndex)
 
-            // 1) Soft drop shadow below the sphere.
-            let shadowRect = CGRect(
-                x: position.x - r * 0.8,
-                y: position.y + r * 0.6,
-                width: r * 1.6,
-                height: r * 0.35
-            )
-            let shadowPath = Path(ellipseIn: shadowRect)
-            context.fill(
-                shadowPath,
-                with: .color(Color.black.opacity(0.15 * progress))
-            )
+            let dim: Double = {
+                guard let spot = spotlightedIndex else { return 1.0 }
+                return (i == spot || isNeighbour(of: spot, i: i)) ? 1.0 : 0.22
+            }()
 
-            // 2) Outer glow so the sphere reads as lit, not flat.
-            let glowRect = CGRect(x: position.x - r * 1.4, y: position.y - r * 1.4, width: r * 2.8, height: r * 2.8)
-            context.fill(
-                Path(ellipseIn: glowRect),
-                with: .radialGradient(
-                    Gradient(colors: [
-                        (isHub ? Color.thredCoral : Color.thredIndigo).opacity(0.18 * progress),
-                        .clear,
-                    ]),
-                    center: position,
-                    startRadius: r,
-                    endRadius: r * 1.4
+            let rect = CGRect(x: position.x - radius, y: position.y - radius, width: radius * 2, height: radius * 2)
+            let circle = Path(ellipseIn: rect)
+
+            if isHub {
+                context.fill(circle, with: .color(Color.thredCoral.opacity(progress * dim)))
+            } else {
+                context.fill(circle, with: .color(Color.thredPaper.opacity(progress * dim)))
+                context.stroke(
+                    circle,
+                    with: .color(Color.thredInk.opacity(progress * dim)),
+                    lineWidth: 1.8
                 )
-            )
+            }
 
-            // 3) The sphere itself — radial gradient with highlight top-left.
-            let sphereRect = CGRect(x: position.x - r, y: position.y - r, width: r * 2, height: r * 2)
-            let spherePath = Path(ellipseIn: sphereRect)
-            let gradient = Gradient(stops: sphereGradientStops(isHub: isHub))
-            context.fill(
-                spherePath,
-                with: .radialGradient(
-                    gradient,
-                    center: CGPoint(x: position.x - r * 0.35, y: position.y - r * 0.45),
-                    startRadius: 0,
-                    endRadius: r * 1.3
-                )
-            )
+            // Numbered label inside the node, like the mockup ("01", "02" ...)
+            let numeral = String(format: "%02d", i + 1)
+            let numberText = Text(numeral)
+                .font(.system(size: isHub ? 11 : 10, weight: .semibold, design: .monospaced))
+                .foregroundColor(isHub ? Color.white : Color.thredInk)
+            context.draw(numberText, at: position)
 
-            // 4) Thin rim to anchor the edge of the sphere visually.
-            context.stroke(
-                spherePath,
-                with: .color((isHub ? Color.thredCoral : Color.thredInk).opacity(0.35 * progress)),
-                lineWidth: 1
-            )
-
-            // 5) Top highlight crescent for the glossy 3D read.
-            let highlightRect = CGRect(
-                x: position.x - r * 0.5,
-                y: position.y - r * 0.75,
-                width: r * 0.9,
-                height: r * 0.3
-            )
-            context.fill(
-                Path(ellipseIn: highlightRect),
-                with: .color(Color.white.opacity(0.25 * progress))
-            )
-
-            // 6) Label, always BELOW the sphere with a small gap.
-            let label = Text(node.label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(Color.thredPrimaryText)
-            context.draw(label, at: CGPoint(x: position.x, y: position.y + r + 14))
+            // External label below the node, small caps style
+            let below = Text(node.label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(Color.thredPrimaryText.opacity(progress * dim))
+            context.draw(below, at: CGPoint(x: position.x, y: position.y + radius + 12))
         }
     }
 
-    /// Gradient stops for a soft convex sphere.
-    /// The hub uses coral with a warm highlight; peripherals use indigo.
-    static func sphereGradientStops(isHub: Bool) -> [Gradient.Stop] {
-        if isHub {
-            return [
-                .init(color: Color(red: 1.00, green: 0.75, blue: 0.65), location: 0.00),
-                .init(color: Color(red: 0.92, green: 0.48, blue: 0.28), location: 0.55),
-                .init(color: Color(red: 0.72, green: 0.30, blue: 0.15), location: 1.00),
-            ]
-        } else {
-            return [
-                .init(color: Color(red: 0.56, green: 0.58, blue: 0.92), location: 0.00),
-                .init(color: Color(red: 0.27, green: 0.29, blue: 0.75), location: 0.55),
-                .init(color: Color(red: 0.14, green: 0.16, blue: 0.48), location: 1.00),
-            ]
-        }
+    private func isNeighbour(of spot: Int, i: Int) -> Bool {
+        model.edges.contains { ($0.from == spot && $0.to == i) || ($0.to == spot && $0.from == i) }
     }
 }
 
-// MARK: — Legacy helpers kept for the PDF renderer elsewhere
+// MARK: — Wordmark
 
-extension NetworkCanvasView {
-    /// Legacy initialiser used by previews; the real view takes an onTap callback.
-    init(model: NetworkViewModel) {
-        self.init(model: model, onTapNode: { _ in })
+/// "Thr — ēd" with the hyphen as a short rectangle, per mockup.
+struct ThredWordmark: View {
+    let size: CGFloat
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text("Thr")
+                .font(.system(size: size, weight: .medium, design: .serif))
+                .foregroundStyle(color)
+            Rectangle()
+                .fill(color)
+                .frame(width: size * 0.8, height: 1.2)
+                .padding(.bottom, size * 0.22)
+            Text("ēd")
+                .font(.system(size: size, weight: .medium, design: .serif))
+                .foregroundStyle(color)
+        }
     }
 }
 

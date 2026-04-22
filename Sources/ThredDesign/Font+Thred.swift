@@ -26,6 +26,29 @@ public extension Font {
     static func thredMono(_ size: CGFloat = Tokens.TypeSize.mono) -> Font {
         .system(size: size, weight: .regular, design: .monospaced)
     }
+
+    /// iOS ships "New York" as the system serif — it's the closest stock-
+    /// available analogue to Fraunces (transitional serif, high contrast,
+    /// modest tracking). Used for every H1/H2 and for numeric readouts in
+    /// the check-in / trends / network views.
+    static func thredSerif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .serif)
+    }
+
+    /// Convenience display size matching the mockup (screen 01, screen 03).
+    static func thredSerifDisplay() -> Font {
+        .system(size: 40, weight: .regular, design: .serif)
+    }
+
+    /// Convenience title size matching the mockup (screen 02, 04, 05).
+    static func thredSerifTitle() -> Font {
+        .system(size: 30, weight: .regular, design: .serif)
+    }
+
+    /// Body prose in the journal cards and interpretation card — serif read.
+    static func thredSerifBody() -> Font {
+        .system(size: 16, weight: .regular, design: .serif)
+    }
 }
 
 public extension Text {
