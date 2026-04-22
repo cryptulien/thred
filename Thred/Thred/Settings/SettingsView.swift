@@ -50,8 +50,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog(
                 "Delete every check-in on this device?",
                 isPresented: $confirmingDeletion,

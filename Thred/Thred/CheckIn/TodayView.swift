@@ -35,8 +35,7 @@ struct TodayView: View {
                 .padding(Tokens.Spacing.lg)
             }
             .background(Color.thredBackground.ignoresSafeArea())
-            .navigationTitle("Today")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
