@@ -12,6 +12,8 @@ struct SettingsView: View {
 
     @State private var confirmingDeletion: Bool = false
     @State private var seedStatus: String? = nil
+    @State private var showingShare: Bool = false
+    @State private var exportedDataURL: URL? = nil
 
     var body: some View {
         NavigationStack {
@@ -27,10 +29,20 @@ struct SettingsView: View {
                 }
 
                 Section("Your data") {
+                    Button {
+                        showingShare = true
+                    } label: {
+                        Label("Share with clinician", systemImage: "square.and.arrow.up.on.square")
+                    }
                     NavigationLink {
                         DataExplanationView()
                     } label: {
                         Label("How your data is stored", systemImage: "lock.shield")
+                    }
+                    Button {
+                        exportAllAsJSON()
+                    } label: {
+                        Label("Export all data as JSON", systemImage: "doc.text")
                     }
                     Button(role: .destructive) {
                         confirmingDeletion = true
@@ -68,6 +80,29 @@ struct SettingsView: View {
             } message: {
                 Text("This cannot be undone. Keychain keys and pending shares are untouched.")
             }
+            .sheet(isPresented: $showingShare) {
+                ShareView()
+            }
+            .sheet(item: $exportedDataURL) { url in
+                ShareLinkSheet(url: url)
+            }
+        }
+    }
+
+    private func exportAllAsJSON() {
+        let values = checkIns.map { $0.toValue() }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            let data = try encoder.encode(values)
+            let filename = "thred-export-\(ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")).json"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+            try data.write(to: url)
+            exportedDataURL = url
+            seedStatus = "Exported \(values.count) check-ins — \(data.count / 1024) KB JSON."
+        } catch {
+            seedStatus = "Export failed: \(error.localizedDescription)"
         }
     }
 
@@ -104,6 +139,46 @@ struct SettingsView: View {
             seedStatus = "All check-ins deleted."
         } catch {
             seedStatus = "Delete failed: \(error)"
+        }
+    }
+}
+
+extension URL: Identifiable {
+    public var id: String { absoluteString }
+}
+
+private struct ShareLinkSheet: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: Tokens.Spacing.lg) {
+                Spacer()
+                Label("JSON file ready", systemImage: "doc.text")
+                    .font(.thredTitle())
+                    .foregroundStyle(Color.thredPrimaryText)
+                Text(url.lastPathComponent)
+                    .font(.thredMono(12))
+                    .foregroundStyle(Color.thredMute)
+                ShareLink(item: url) {
+                    Label("Share file", systemImage: "square.and.arrow.up")
+                        .font(.thredBody())
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Layout.minHitTarget)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.thredIndigo)
+                .foregroundStyle(.white)
+                .padding(.horizontal, Tokens.Spacing.lg)
+                Spacer()
+            }
+            .padding(Tokens.Spacing.lg)
+            .background(Color.thredBackground)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }

@@ -8,6 +8,10 @@ struct RootView: View {
                 .tabItem {
                     Label("Today", systemImage: "circle.grid.2x2")
                 }
+            JournalView()
+                .tabItem {
+                    Label("Journal", systemImage: "book.closed")
+                }
             TrendsView()
                 .tabItem {
                     Label("Trends", systemImage: "chart.line.uptrend.xyaxis")

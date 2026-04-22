@@ -1,6 +1,6 @@
 # Morning handoff — iOS shell and UI phase
 
-**Last updated 2026-04-22 17:45.** Phase 3B landed. Claude is now wired into the app end-to-end: adaptive items, network interpretation, safety classifier, with a Keychain-backed API key and a 100-phrase on-device safety pre-filter.
+**Last updated 2026-04-22 19:30.** Phase 3C landed. Journal tab, encrypted PDF report with QR-coded key, data export, end-to-end share-with-clinician flow.
 
 ## What's done (15 commits on `main`)
 
@@ -52,9 +52,15 @@ All non-UI logic tested: `SafetyPreFilterTests` (8), `APIKeyStoreTests` (4), new
 3. Load demo seed → Network tab → "Interpret this network" → three-sentence Claude summary appears.
 4. Write a journal entry containing "I don't want to wake up tomorrow" → save → CrisisResourceView pops as a sheet.
 
-## What's next — Phase 3C (output & polish)
+### Phase 3C (afternoon/evening 2026-04-22) — output & polish
 
-Target: Saturday. Per PRD §5.1:
+- **F6 Journal tab** — 5th tab, chronological grouped by day, reads `CheckInEntity`. Shows scores, life-event chip, journal text per entry.
+- **F11 Pre-consult report + PDF** — `Share/PreConsultReport.swift` computes trends, network summary, events, sanitised excerpts from the check-in history for a given window. `PreConsultReportRenderer` produces a deterministic Markdown body; `ShareView` calls Claude's `PreConsultReportWriter` prompt to write the prose when the API key is set, else falls back to the deterministic renderer. `PDFRenderer.swift` renders the Markdown body to a one-page US-letter PDF via UIKit + PDFKit — no third-party deps.
+- **F12 QR share** — `ShareView` seals the PDF with `ShareEnvelope` (AES-256-GCM) and renders the `QRPayload.encoded` string as a 512×512 QR via `CIFilter.qrCodeGenerator`. The clinician scans the QR on their screen; the encrypted blob is transported separately (AirDrop, email). No backend.
+- **F15 Data export** — Settings → "Export all data as JSON" serialises every check-in with ISO-8601 timestamps and offers a share sheet. Complements the existing nuclear-delete.
+- **Settings layout** updated with a "Your data" section grouping share / export / explanation / delete, and a "Claude API" section for the key.
+
+## Phase 3D (Sunday) — Submission
 
 - **F6** Journal timeline view (chronological, grouped by day, collapsed weekends).
 - **F7** Trend charts (Swift Charts) — one small chart per symptom with a 14-day moving average.
