@@ -55,7 +55,7 @@ struct SettingsView: View {
                     Button {
                         loadDemoSeed()
                     } label: {
-                        Label("Load 14-day demo seed", systemImage: "square.and.arrow.down")
+                        Label("Load 28-day demo seed", systemImage: "square.and.arrow.down")
                     }
                     if let seedStatus {
                         Text(seedStatus).font(.thredCaption()).foregroundStyle(Color.thredMute)
@@ -126,7 +126,7 @@ struct SettingsView: View {
                 context.insert(entity)
             }
             try context.save()
-            seedStatus = "Loaded \(seed.count) check-ins spanning 14 days."
+            seedStatus = "Loaded \(seed.count) check-ins spanning 28 days."
         } catch {
             seedStatus = "Seed load failed: \(error)"
         }

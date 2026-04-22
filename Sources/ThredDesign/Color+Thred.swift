@@ -76,11 +76,13 @@ public extension Color {
     }
 
     /// Elevated surface — paper-2 in light mode, subtly raised ink in dark.
+    /// Dark value chosen to read as "raised over background" without
+    /// drifting toward saturated indigo (kept ~18% luminance delta).
     static var thredSurface: Color {
         #if canImport(UIKit)
         Color(uiColor: UIColor { trait in
             trait.userInterfaceStyle == .dark
-                ? UIColor(red: 28/255, green: 30/255, blue: 54/255, alpha: 1)
+                ? UIColor(red: 22/255, green: 24/255, blue: 40/255, alpha: 1)
                 : UIColor(red: 234/255, green: 230/255, blue: 220/255, alpha: 1)
         })
         #else

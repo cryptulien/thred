@@ -87,6 +87,7 @@ struct JournalView: View {
                 Text(value.timestamp.formatted(date: .omitted, time: .shortened))
                     .font(.thredMono(12))
                     .foregroundStyle(Color.thredMute)
+                    .accessibilityLabel("Time: \(value.timestamp.formatted(date: .omitted, time: .shortened))")
                 if let event = value.lifeEvent {
                     Text(eventLabel(event).uppercased())
                         .font(.thredMono(10))
@@ -95,6 +96,7 @@ struct JournalView: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Color.thredIndigo.opacity(0.1)))
                         .foregroundStyle(Color.thredIndigo)
+                        .accessibilityLabel("Life event: \(eventLabel(event))")
                 }
                 Spacer()
             }
@@ -145,6 +147,8 @@ struct JournalView: View {
         .padding(.horizontal, 6)
         .background(Color.thredBackground)
         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(Int(value)) out of 10")
     }
 
     private func eventLabel(_ event: LifeEventTag) -> String {

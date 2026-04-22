@@ -87,6 +87,9 @@ struct CrisisResourceView: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(region) — \(service)")
+        .accessibilityHint(tel != nil ? "Double tap to call \(tel!)" : (url != nil ? "Double tap to open website" : ""))
+        .accessibilityAddTraits(.isButton)
     }
 
     private func rowContent(region: String, service: String, subtitle: String) -> some View {

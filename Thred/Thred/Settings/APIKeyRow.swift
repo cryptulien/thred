@@ -74,13 +74,47 @@ struct APIKeyRow: View {
                     .foregroundStyle(Color.thredMute)
             }
 
-            Text("Your key is stored in the iOS Keychain on this device only. It is never written to disk unencrypted and never leaves the device except on a direct call to api.anthropic.com.")
-                .font(.thredCaption())
-                .foregroundStyle(Color.thredMute)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Tokens.Spacing.xs) {
+                Text("Without a key, Thrēd works entirely — every feature falls back to a deterministic on-device implementation. With a key, the five Claude layers activate:")
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredMute)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    usageRow("Check-in items", detail: "Claude picks which seven items to ask based on your last three days.")
+                    usageRow("Network interpretation", detail: "Three plain-language sentences about your symptom network.")
+                    usageRow("Clinician PDF", detail: "Clinical summary body, in professional register.")
+                    usageRow("Safety classifier", detail: "Triages journal entries that trip the on-device safety filter.")
+                    usageRow("Journal entities", detail: "Extracts life events, symptoms, and triggers from free-text (coming in 3B+).")
+                }
+                .padding(.top, 2)
+
+                Text("The key sits in the iOS Keychain on this device only. It never leaves except on a direct call to api.anthropic.com, and every payload is PII-stripped first.")
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredMute)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
         }
         .padding(.vertical, Tokens.Spacing.xs)
         .task { refreshStoredKey() }
+    }
+
+    private func usageRow(_ label: String, detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.xs) {
+            Text("·")
+                .font(.thredCaption())
+                .foregroundStyle(Color.thredCoral)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.thredCaption().weight(.medium))
+                    .foregroundStyle(Color.thredPrimaryText)
+                Text(detail)
+                    .font(.thredCaption())
+                    .foregroundStyle(Color.thredMute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func save() {

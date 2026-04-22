@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Thrēd — your symptom network, on your phone</title>
+  <meta name="description" content="Thrēd is an open-source iOS app that builds your personal psychopathology network from short daily check-ins. Runs entirely on-device." />
+  <meta name="theme-color" content="#2B2D7A" />
+  <meta property="og:title" content="Thrēd — your symptom network, on your phone" />
+  <meta property="og:description" content="Open-source iOS app. Builds your personal symptom network from a daily check-in. Runs entirely on-device. AGPLv3." />
+  <meta property="og:url" content="https://thred.health" />
+  <meta property="og:type" content="website" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink: #0E1020;
+      --indigo: #2B2D7A;
+      --coral: #D85A30;
+      --paper: #F4F1EA;
+      --paper-2: #EAE6DC;
+      --rule: rgba(14, 16, 32, 0.14);
+      --mute: rgba(14, 16, 32, 0.58);
+      --max-width: 920px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 17px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--paper);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    main { padding: 0 24px; }
+
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+    }
+
+    /* Eyebrow caption */
+    .eyebrow {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--mute);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 120px 0 96px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .hero h1 {
+      font-family: 'Fraunces', serif;
+      font-weight: 400;
+      font-size: clamp(40px, 6.5vw, 76px);
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      margin: 24px 0 32px;
+      max-width: 14ch;
+    }
+    .hero p.lead {
+      font-size: clamp(18px, 2vw, 22px);
+      line-height: 1.5;
+      max-width: 56ch;
+      color: var(--mute);
+    }
+    .hero .actions {
+      margin-top: 48px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 20px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      border-radius: 2px;
+      text-decoration: none;
+      transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1), background 0.2s;
+      border: 1px solid transparent;
+    }
+    .btn-primary {
+      background: var(--indigo);
+      color: #fff;
+    }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--rule);
+    }
+    .btn-ghost:hover { background: var(--paper-2); }
+
+    /* Sections */
+    section { padding: 80px 0; border-bottom: 1px solid var(--rule); }
+    section:last-of-type { border-bottom: none; }
+    section h2 {
+      font-family: 'Fraunces', serif;
+      font-weight: 400;
+      font-size: clamp(28px, 4vw, 40px);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin: 20px 0 48px;
+      max-width: 20ch;
+    }
+
+    /* Gap grid */
+    .gaps {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 40px;
+    }
+    @media (max-width: 640px) { .gaps { grid-template-columns: 1fr; } }
+    .gap {
+      border-left: 3px solid var(--coral);
+      padding: 4px 0 4px 20px;
+    }
+    .gap .eyebrow { margin-bottom: 8px; }
+    .gap h3 {
+      font-family: 'Fraunces', serif;
+      font-weight: 500;
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+    .gap p {
+      color: var(--mute);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* Five layers list */
+    .layers { display: flex; flex-direction: column; gap: 24px; }
+    .layer {
+      display: grid;
+      grid-template-columns: 40px 1fr;
+      gap: 20px;
+      padding: 24px;
+      background: var(--paper-2);
+      border-radius: 2px;
+    }
+    .layer .num {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      color: var(--coral);
+    }
+    .layer h3 {
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+    .layer p {
+      color: var(--mute);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    /* Architecture callout */
+    .arch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      padding-top: 8px;
+    }
+    @media (max-width: 640px) { .arch { grid-template-columns: 1fr; } }
+    .arch-cell {
+      padding: 20px;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+    }
+    .arch-cell .num {
+      font-family: 'Fraunces', serif;
+      font-size: 36px;
+      color: var(--indigo);
+      line-height: 1;
+      margin-bottom: 12px;
+    }
+    .arch-cell p {
+      font-size: 15px;
+      color: var(--mute);
+    }
+
+    /* Code-like block for manifesto points */
+    .manifesto {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 14px;
+      line-height: 1.75;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 40px;
+      border-radius: 2px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .manifesto .c { color: rgba(244, 241, 234, 0.55); }
+
+    /* Footer */
+    footer {
+      padding: 64px 0 96px;
+      color: var(--mute);
+      font-size: 14px;
+    }
+    footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+    footer a:hover { border-bottom-color: var(--coral); }
+
+    /* Utility */
+    .mark { background: linear-gradient(transparent 62%, rgba(216, 90, 48, 0.25) 62%); padding: 0 2px; }
+
+    ul.minus { list-style: none; padding: 0; }
+    ul.minus li {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+    }
+    ul.minus li::before {
+      content: "—";
+      color: var(--coral);
+      flex-shrink: 0;
+      font-weight: 500;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: #F4F1EA;
+        --indigo: #8F91DD;
+        --paper: #0E1020;
+        --paper-2: #17182C;
+        --rule: rgba(244, 241, 234, 0.14);
+        --mute: rgba(244, 241, 234, 0.58);
+      }
+      .manifesto { background: var(--paper-2); color: var(--ink); }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="container">
+      <span class="eyebrow">THRĒD · OPEN-SOURCE IOS · AGPLV3</span>
+      <h1>Your anxiety and depression aren't a diagnosis.</h1>
+      <p class="lead">They're a network of symptoms feeding each other. Thrēd shows you yours — on your phone, and <span class="mark">nobody else's servers</span>.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/thred-health/thred-ios">See the code</a>
+        <a class="btn btn-ghost" href="#waitlist">Join the TestFlight waitlist</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="container">
+      <span class="eyebrow">WHY THIS EXISTS</span>
+      <h2>Mental-health apps are failing their users in four specific ways.</h2>
+      <div class="gaps">
+        <div class="gap">
+          <span class="eyebrow">TREATMENT GAP</span>
+          <h3>Over 70% of people who need care don't get it.</h3>
+          <p>In the US alone, 50M+ adults meet criteria for anxiety or depression each year. The apps they download rarely translate to clinical contact.</p>
+        </div>
+        <div class="gap">
+          <span class="eyebrow">EVIDENCE GAP</span>
+          <h3>90% of users abandon wellness apps within thirty days.</h3>
+          <p>Source: Liu, Torous et al. 2025 (JAMA Psychiatry meta-analysis of 79 RCTs). Clinically validated apps can't retain users. Retained apps rarely get validated.</p>
+        </div>
+        <div class="gap">
+          <span class="eyebrow">PARADIGM GAP</span>
+          <h3>The field still asks a 40-year-old wrong question.</h3>
+          <p>Every app rests on a latent-variable view: a hidden "depression" produces symptoms. Borsboom's network theory (World Psychiatry 2017) proposes the opposite — symptoms <em>are</em> the disorder, causally connected. No consumer app has ever made this usable.</p>
+        </div>
+        <div class="gap">
+          <span class="eyebrow">PRIVACY GAP</span>
+          <h3>Cerebral. BetterHelp. Both sanctioned by the FTC in 2023.</h3>
+          <p>For sharing mental-health data with ad platforms. Users know. They want a genuinely on-device, open-source product. That position currently has no serious occupant.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="container">
+      <span class="eyebrow">HOW IT WORKS</span>
+      <h2>A two-minute check-in. A personal symptom network. A clinician-ready report.</h2>
+
+      <div class="arch">
+        <div class="arch-cell">
+          <div class="num">01</div>
+          <p>One quiet prompt a day. Seven clinical items — drawn from PHQ-9, GAD-7 and the peer-reviewed EMA literature — with proper wording and anchors. No gamification.</p>
+        </div>
+        <div class="arch-cell">
+          <div class="num">02</div>
+          <p>After roughly four weeks, mlVAR runs <em>on the device</em>. A sparse lasso + BIC grid estimates your contemporaneous and lag-1 network. Mood, sleep, rumination, and their cross-lags become visible.</p>
+        </div>
+        <div class="arch-cell">
+          <div class="num">03</div>
+          <p>One tap produces a signed PDF for your psychiatrist. Sealed with AES-256-GCM, the key rides in the QR code so no relay ever sees plaintext.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="claude">
+    <div class="container">
+      <span class="eyebrow">THE FIVE CLAUDE LAYERS</span>
+      <h2>Claude is connective tissue — not a chatbot glued on top.</h2>
+
+      <div class="layers">
+        <div class="layer">
+          <span class="num">I</span>
+          <div>
+            <h3>Adaptive item selection</h3>
+            <p>Every check-in, Claude picks which seven items to ask from a 16-item clinical vocabulary, based on the last three days of scores. Reduces respondent fatigue; maximises information gain for network estimation.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <span class="num">II</span>
+          <div>
+            <h3>Network interpretation</h3>
+            <p>Takes the adjacency matrix, centrality, and bridges, returns three plain-English sentences in clinical register. No diagnosis language. No prescriptive advice.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <span class="num">III</span>
+          <div>
+            <h3>Journal entity extraction</h3>
+            <p>Free-text is PII-stripped on-device first, then Claude tags life events, medications, and triggers. Tags attach to the check-in for the clinician report.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <span class="num">IV</span>
+          <div>
+            <h3>Pre-consultation report</h3>
+            <p>Produces the one-page summary a psychiatrist actually reads in a 15-minute consultation. Deterministic temperature, templated structure, professional register.</p>
+          </div>
+        </div>
+        <div class="layer">
+          <span class="num">V</span>
+          <div>
+            <h3>Safety layer</h3>
+            <p>An on-device regex pre-filter always runs first. Only when it trips does Claude classify severity (passive · active-no-plan · active-with-plan · active-with-intent). Intent routes to 988 (US) or 3114 (France).</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="manifesto">
+    <div class="container">
+      <span class="eyebrow">WHAT WE REFUSED TO DO</span>
+      <h2>A privacy story is a thousand small refusals.</h2>
+      <div class="manifesto"><span class="c">// Explicitly forbidden in Thrēd</span>
+❌  No third-party analytics SDK (Firebase · Amplitude · Mixpanel · PostHog)
+❌  No crash reporter (Sentry · Crashlytics)
+❌  No user account. No email. No device fingerprint.
+❌  No backend. Zero server storage of user data.
+❌  No network calls except to api.anthropic.com — after on-device PII strip.
+❌  No gamification. No streaks celebrated. No confetti.
+❌  No dark patterns. Every data outflow is Face-ID-confirmed.
+
+<span class="c">// The source is published. Read it.</span>
+✓   AGPLv3. Public on day one.
+✓   Tests cover Engine · Crypto · Sanitiser.
+✓   Every line on the device is ours or Apple's framework code.</div>
+    </div>
+  </section>
+
+  <section id="who">
+    <div class="container">
+      <span class="eyebrow">WHO IS BUILDING THIS</span>
+      <h2>A psychiatrist, a code editor, and a clinically-serious method.</h2>
+      <p style="max-width: 56ch; color: var(--mute); font-size: 17px;">Thrēd is built by Julien Lelandais, MD — psychiatry resident at CHU de Caen, France — with Claude Code Opus 4.7. Submitted to the Claude Code Opus 4.7 World Finals, April 2026. Building in the open, AGPLv3, from day one.</p>
+    </div>
+  </section>
+
+  <section id="waitlist">
+    <div class="container">
+      <span class="eyebrow">TESTFLIGHT</span>
+      <h2>Want the first build?</h2>
+      <p style="max-width: 56ch; color: var(--mute); margin-bottom: 32px;">We're rolling out a closed TestFlight to clinicians, researchers, and people with an anxiety or depression diagnosis in active care. Write us if you'd like an invite.</p>
+      <a class="btn btn-primary" href="mailto:julien@thred.health?subject=TestFlight%20waitlist">Request an invite</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <p>Thrēd · Published under AGPLv3 · <a href="https://github.com/thred-health/thred-ios">GitHub</a> · <a href="mailto:security@thred.health">security@thred.health</a></p>
+  </div>
+</footer>
+</body>
+</html>
